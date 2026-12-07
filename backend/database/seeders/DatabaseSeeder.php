@@ -48,5 +48,10 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+
+        $this->call([
+            SalonSettingSeeder::class,
+            ServiceSeeder::class,
+        ]);
     }
 }

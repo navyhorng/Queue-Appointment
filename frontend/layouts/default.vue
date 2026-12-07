@@ -17,39 +17,50 @@ async function handleLogout() {
 <template>
   <div class="min-h-screen bg-slate-50 text-slate-900">
     <header class="border-b border-slate-200 bg-white">
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <NuxtLink to="/" class="flex items-center gap-2 font-bold text-lg text-rose-600">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <NuxtLink to="/" class="flex items-center gap-2 text-lg font-bold text-rose-600">
           <span>QueueKH</span>
           <span class="hidden text-xs font-normal text-slate-500 sm:inline">Phnom Penh Salon</span>
         </NuxtLink>
 
-        <nav class="flex items-center gap-4 text-sm font-medium">
+        <nav class="flex flex-wrap items-center gap-3 text-sm font-medium sm:gap-4">
+          <NuxtLink
+            v-if="!auth.isAuthenticated || auth.role === 'customer'"
+            to="/services"
+            class="text-slate-700 hover:text-rose-600"
+          >
+            Services
+          </NuxtLink>
+
           <template v-if="auth.isAuthenticated && auth.user">
-            <NuxtLink
-              v-if="auth.role === 'customer'"
-              to="/appointments"
-              class="text-slate-700 hover:text-rose-600"
-            >
-              My Appointments
-            </NuxtLink>
+            <template v-if="auth.role === 'customer'">
+              <NuxtLink to="/book" class="text-slate-700 hover:text-rose-600">
+                Book
+              </NuxtLink>
+              <NuxtLink to="/appointments" class="text-slate-700 hover:text-rose-600">
+                My Appointments
+              </NuxtLink>
+            </template>
 
-            <NuxtLink
-              v-if="auth.role === 'staff' || auth.role === 'owner'"
-              to="/staff/queue"
-              class="text-slate-700 hover:text-rose-600"
-            >
-              Daily Queue
-            </NuxtLink>
+            <template v-if="auth.role === 'staff' || auth.role === 'owner'">
+              <NuxtLink to="/staff/appointments" class="text-slate-700 hover:text-rose-600">
+                Appointments
+              </NuxtLink>
+              <NuxtLink to="/staff/queue" class="text-slate-700 hover:text-rose-600">
+                Daily Queue
+              </NuxtLink>
+            </template>
 
-            <NuxtLink
-              v-if="auth.role === 'owner'"
-              to="/admin"
-              class="text-slate-700 hover:text-rose-600"
-            >
-              Owner Dashboard
-            </NuxtLink>
+            <template v-if="auth.role === 'owner'">
+              <NuxtLink to="/admin/services" class="text-slate-700 hover:text-rose-600">
+                Manage Services
+              </NuxtLink>
+              <NuxtLink to="/admin" class="text-slate-700 hover:text-rose-600">
+                Dashboard
+              </NuxtLink>
+            </template>
 
-            <span class="hidden rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 sm:inline">
+            <span class="hidden rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 md:inline">
               {{ auth.user.name }} ({{ auth.user.role }})
             </span>
 
