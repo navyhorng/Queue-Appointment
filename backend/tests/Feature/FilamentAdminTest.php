@@ -9,6 +9,7 @@ use App\Models\Appointment;
 use App\Models\SalonSetting;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -16,6 +17,12 @@ use Tests\TestCase;
 class FilamentAdminTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
 
     public function test_guest_is_redirected_to_filament_login(): void
     {
@@ -103,6 +110,48 @@ class FilamentAdminTest extends TestCase
             'status' => AppointmentStatus::Rejected->value,
             'rejection_reason' => 'Fully booked for this specialist',
             'handled_by' => $owner->id,
+        ]);
+    }
+
+    public function test_owner_can_run_queue_check_in_start_and_complete_actions_in_filament(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-08 10:00:00', SalonSetting::TIMEZONE));
+
+        $owner = User::factory()->owner()->create();
+        $confirmed = Appointment::factory()->confirmed()->create([
+            'appointment_date' => '2026-12-08',
+            'start_time' => '10:30:00',
+            'end_time' => '11:00:00',
+        ]);
+
+        $this->actingAs($owner);
+
+        Livewire::test(ListAppointments::class)
+            ->callTableAction('check_in', $confirmed)
+            ->assertNotified();
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $confirmed->id,
+            'status' => AppointmentStatus::CheckedIn->value,
+            'queue_number' => 1,
+        ]);
+
+        Livewire::test(ListAppointments::class)
+            ->callTableAction('start_serving', $confirmed->fresh())
+            ->assertNotified();
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $confirmed->id,
+            'status' => AppointmentStatus::Serving->value,
+        ]);
+
+        Livewire::test(ListAppointments::class)
+            ->callTableAction('complete', $confirmed->fresh())
+            ->assertNotified();
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $confirmed->id,
+            'status' => AppointmentStatus::Completed->value,
         ]);
     }
 }

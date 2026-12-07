@@ -38,6 +38,7 @@ export interface Appointment {
   status: AppointmentStatus
   status_label: string
   queue_number: number | null
+  queue_position: number | null
   notes: string | null
   cancellation_reason: string | null
   rejection_reason: string | null
@@ -72,4 +73,21 @@ export interface AvailabilityResponse {
   slot_interval_minutes: number
   max_concurrent_bookings: number
   slots: AvailabilitySlot[]
+}
+
+export interface DailyQueueSummary {
+  serving: number
+  waiting: number
+  confirmed_remaining: number
+  completed: number
+  no_show: number
+  cancelled: number
+}
+
+export interface DailyQueueResponse {
+  date: string
+  timezone: string
+  summary: DailyQueueSummary
+  serving: Appointment[]
+  waiting: Appointment[]
 }

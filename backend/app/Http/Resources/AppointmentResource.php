@@ -30,6 +30,7 @@ class AppointmentResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'queue_number' => $this->queue_number,
+            'queue_position' => $this->getAttribute('queue_position'),
             'notes' => $this->notes,
             'cancellation_reason' => $this->cancellation_reason,
             'rejection_reason' => $this->rejection_reason,

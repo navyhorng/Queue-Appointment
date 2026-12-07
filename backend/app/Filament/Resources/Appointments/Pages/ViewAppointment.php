@@ -14,6 +14,10 @@ class ViewAppointment extends ViewRecord
         return [
             AppointmentResource::makeConfirmAction(),
             AppointmentResource::makeRejectAction(),
+            AppointmentResource::makeCheckInAction(),
+            AppointmentResource::makeStartServingAction(),
+            AppointmentResource::makeCompleteAction(),
+            AppointmentResource::makeNoShowAction(),
             AppointmentResource::makeCancelAction(),
         ];
     }

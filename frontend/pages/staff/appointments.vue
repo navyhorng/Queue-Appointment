@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Appointment, AppointmentStatus } from '~/types/appointment'
 import type { PaginationMeta } from '~/types/auth'
-import { formatUsd } from '~/utils/date'
+import { formatUsd, getPhnomPenhToday } from '~/utils/date'
 
 definePageMeta({
   middleware: ['auth', 'role'],
@@ -9,6 +9,7 @@ definePageMeta({
 })
 
 const { request } = useApi()
+const today = getPhnomPenhToday()
 
 type StaffScope = 'pending' | 'today' | 'all'
 
@@ -87,6 +88,40 @@ async function handleConfirm(id: number) {
   }
 }
 
+async function handleCheckIn(id: number) {
+  actionBusyId.value = id
+  errorMessage.value = ''
+  feedback.value = ''
+
+  try {
+    const res = await request<Appointment>(`/staff/appointments/${id}/check-in`, { method: 'PATCH' })
+    feedback.value = `Appointment #${id} checked in — assigned Queue Q${res.data.queue_number}.`
+    await loadAppointments()
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } }
+    errorMessage.value = fetchErr.data?.message || 'Failed to check in customer.'
+  } finally {
+    actionBusyId.value = null
+  }
+}
+
+async function handleNoShow(id: number) {
+  actionBusyId.value = id
+  errorMessage.value = ''
+  feedback.value = ''
+
+  try {
+    await request<Appointment>(`/staff/queue/${id}/no-show`, { method: 'PATCH' })
+    feedback.value = `Appointment #${id} marked as no-show.`
+    await loadAppointments()
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } }
+    errorMessage.value = fetchErr.data?.message || 'Failed to mark appointment as no-show.'
+  } finally {
+    actionBusyId.value = null
+  }
+}
+
 function openReasonPrompt(id: number, type: 'reject' | 'cancel') {
   activePrompt.value = { id, type }
   reasonInput.value = ''
@@ -117,6 +152,10 @@ async function submitReasonAction() {
   }
 }
 
+function canCheckIn(appt: Appointment): boolean {
+  return appt.status === 'confirmed' && appt.appointment_date === today
+}
+
 function changePage(nextPage: number) {
   page.value = nextPage
   loadAppointments()
@@ -131,17 +170,25 @@ onMounted(loadAppointments)
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Salon Appointments</h1>
         <p class="mt-1 text-sm text-slate-600">
-          Review pending booking requests, confirm appointments, and manage daily bookings.
+          Review pending booking requests, confirm appointments, and check in arriving customers.
         </p>
       </div>
 
-      <button
-        type="button"
-        class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        @click="loadAppointments"
-      >
-        Refresh
-      </button>
+      <div class="flex items-center gap-2">
+        <NuxtLink
+          to="/staff/queue"
+          class="rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+        >
+          Open Daily Queue
+        </NuxtLink>
+        <button
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          @click="loadAppointments"
+        >
+          Refresh
+        </button>
+      </div>
     </div>
 
     <div
@@ -225,7 +272,13 @@ onMounted(loadAppointments)
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-mono text-slate-400">#{{ appt.id }}</span>
+              <span class="font-mono text-xs text-slate-400">#{{ appt.id }}</span>
+              <span
+                v-if="appt.queue_number"
+                class="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-800"
+              >
+                Q{{ appt.queue_number }}
+              </span>
               <h2 class="text-base font-semibold text-slate-900">
                 {{ appt.customer?.name || 'Customer' }}
               </h2>
@@ -274,6 +327,26 @@ onMounted(loadAppointments)
             </template>
 
             <button
+              v-if="canCheckIn(appt)"
+              type="button"
+              :disabled="actionBusyId === appt.id"
+              class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              @click="handleCheckIn(appt.id)"
+            >
+              Check In
+            </button>
+
+            <button
+              v-if="appt.status === 'confirmed' || appt.status === 'checked_in'"
+              type="button"
+              :disabled="actionBusyId === appt.id"
+              class="rounded-lg border border-orange-200 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+              @click="handleNoShow(appt.id)"
+            >
+              No-Show
+            </button>
+
+            <button
               v-if="appt.status === 'pending' || appt.status === 'confirmed' || appt.status === 'checked_in'"
               type="button"
               :disabled="actionBusyId === appt.id"
@@ -289,7 +362,7 @@ onMounted(loadAppointments)
           v-if="activePrompt && activePrompt.id === appt.id"
           class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3"
         >
-          <label class="block text-xs font-medium text-slate-700 capitalize">
+          <label class="block text-xs font-medium capitalize text-slate-700">
             {{ activePrompt.type }} reason (optional)
           </label>
           <input

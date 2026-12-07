@@ -9,6 +9,7 @@ use App\Filament\Resources\Appointments\Pages\ViewAppointment;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
 use App\Services\AppointmentService;
+use App\Services\QueueService;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -89,6 +90,7 @@ class AppointmentResource extends Resource
                             ->badge(),
                         TextEntry::make('queue_number')
                             ->label('Queue #')
+                            ->prefix('Q')
                             ->placeholder('Not checked in'),
                         TextEntry::make('appointment_date')
                             ->label('Date (Asia/Phnom_Penh)')
@@ -137,6 +139,9 @@ class AppointmentResource extends Resource
                         TextEntry::make('cancellation_reason')
                             ->placeholder('—'),
                         TextEntry::make('checked_in_at')
+                            ->dateTime('M d, Y H:i')
+                            ->placeholder('—'),
+                        TextEntry::make('called_at')
                             ->dateTime('M d, Y H:i')
                             ->placeholder('—'),
                         TextEntry::make('started_at')
@@ -189,6 +194,7 @@ class AppointmentResource extends Resource
                     ->sortable(),
                 TextColumn::make('queue_number')
                     ->label('Queue #')
+                    ->prefix('Q')
                     ->placeholder('—')
                     ->toggleable(),
                 TextColumn::make('handler.name')
@@ -222,6 +228,10 @@ class AppointmentResource extends Resource
             ->recordActions([
                 self::makeConfirmAction(),
                 self::makeRejectAction(),
+                self::makeCheckInAction(),
+                self::makeStartServingAction(),
+                self::makeCompleteAction(),
+                self::makeNoShowAction(),
                 self::makeCancelAction(),
                 ViewAction::make(),
             ]);
@@ -268,6 +278,104 @@ class AppointmentResource extends Resource
                     app(AppointmentService::class)->reject($record, auth()->user(), $data['reason'] ?? null);
                     Notification::make()
                         ->title("Appointment #{$record->id} rejected.")
+                        ->warning()
+                        ->send();
+                } catch (BusinessRuleException $e) {
+                    Notification::make()
+                        ->title($e->getMessage())
+                        ->danger()
+                        ->send();
+                }
+            });
+    }
+
+    public static function makeCheckInAction(): Action
+    {
+        return Action::make('check_in')
+            ->label('Check In')
+            ->icon(Heroicon::OutlinedArrowRightEndOnRectangle)
+            ->color('primary')
+            ->requiresConfirmation()
+            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Confirmed
+                && $record->appointment_date === Carbon::now(SalonSetting::TIMEZONE)->toDateString())
+            ->action(function (Appointment $record): void {
+                try {
+                    $updated = app(QueueService::class)->checkIn($record, auth()->user());
+                    Notification::make()
+                        ->title("Checked in — assigned Queue Q{$updated->queue_number}.")
+                        ->success()
+                        ->send();
+                } catch (BusinessRuleException $e) {
+                    Notification::make()
+                        ->title($e->getMessage())
+                        ->danger()
+                        ->send();
+                }
+            });
+    }
+
+    public static function makeStartServingAction(): Action
+    {
+        return Action::make('start_serving')
+            ->label('Start')
+            ->icon(Heroicon::OutlinedPlay)
+            ->color('info')
+            ->requiresConfirmation()
+            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::CheckedIn
+                && $record->appointment_date === Carbon::now(SalonSetting::TIMEZONE)->toDateString())
+            ->action(function (Appointment $record): void {
+                try {
+                    app(QueueService::class)->startServing($record, auth()->user());
+                    Notification::make()
+                        ->title("Now serving Appointment #{$record->id}.")
+                        ->success()
+                        ->send();
+                } catch (BusinessRuleException $e) {
+                    Notification::make()
+                        ->title($e->getMessage())
+                        ->danger()
+                        ->send();
+                }
+            });
+    }
+
+    public static function makeCompleteAction(): Action
+    {
+        return Action::make('complete')
+            ->label('Complete')
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->color('success')
+            ->requiresConfirmation()
+            ->visible(fn (Appointment $record): bool => $record->status === AppointmentStatus::Serving)
+            ->action(function (Appointment $record): void {
+                try {
+                    app(QueueService::class)->complete($record, auth()->user());
+                    Notification::make()
+                        ->title("Appointment #{$record->id} completed.")
+                        ->success()
+                        ->send();
+                } catch (BusinessRuleException $e) {
+                    Notification::make()
+                        ->title($e->getMessage())
+                        ->danger()
+                        ->send();
+                }
+            });
+    }
+
+    public static function makeNoShowAction(): Action
+    {
+        return Action::make('no_show')
+            ->label('No-Show')
+            ->icon(Heroicon::OutlinedUserMinus)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->visible(fn (Appointment $record): bool => $record->status->canTransitionTo(AppointmentStatus::NoShow))
+            ->action(function (Appointment $record): void {
+                try {
+                    app(QueueService::class)->markNoShow($record, auth()->user());
+                    Notification::make()
+                        ->title("Appointment #{$record->id} marked as no-show.")
                         ->warning()
                         ->send();
                 } catch (BusinessRuleException $e) {

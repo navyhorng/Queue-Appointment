@@ -10,6 +10,7 @@ use App\Http\Resources\AppointmentResource;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
 use App\Services\AppointmentService;
+use App\Services\QueueService;
 use App\Support\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ class StaffAppointmentController extends Controller
 {
     public function __construct(
         private readonly AppointmentService $appointmentService,
+        private readonly QueueService $queueService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -103,6 +105,18 @@ class StaffAppointmentController extends Controller
         return ApiResponse::success(
             new AppointmentResource($updated),
             'Appointment cancelled successfully.',
+        );
+    }
+
+    public function checkIn(Request $request, Appointment $appointment): JsonResponse
+    {
+        Gate::authorize('manage', Appointment::class);
+
+        $checkedIn = $this->queueService->checkIn($appointment, $request->user());
+
+        return ApiResponse::success(
+            new AppointmentResource($checkedIn),
+            'Customer checked in successfully.',
         );
     }
 }
