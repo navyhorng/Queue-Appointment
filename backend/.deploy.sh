@@ -11,6 +11,9 @@ if [[ "${1:-}" == "--seed" ]]; then
   php artisan db:seed --force
 fi
 
+echo "==> Publishing Filament assets..."
+php artisan filament:assets
+
 echo "==> Clearing caches (optimize:clear)..."
 php artisan optimize:clear
 

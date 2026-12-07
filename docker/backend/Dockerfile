@@ -1,15 +1,16 @@
 FROM php:8.4-cli-alpine
 
+COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+
 RUN apk add --no-cache \
     bash \
     curl \
     git \
-    libzip-dev \
-    linux-headers \
     tzdata \
     unzip \
-    && docker-php-ext-install -j$(nproc) \
+    && install-php-extensions \
         bcmath \
+        intl \
         pcntl \
         pdo_mysql \
         zip \

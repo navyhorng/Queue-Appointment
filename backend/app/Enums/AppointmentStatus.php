@@ -2,7 +2,10 @@
 
 namespace App\Enums;
 
-enum AppointmentStatus: string
+use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasLabel;
+
+enum AppointmentStatus: string implements HasColor, HasLabel
 {
     case Pending = 'pending';
     case Confirmed = 'confirmed';
@@ -24,6 +27,25 @@ enum AppointmentStatus: string
             self::Cancelled => 'Cancelled',
             self::Rejected => 'Rejected',
             self::NoShow => 'No-show',
+        };
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
+    }
+
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Pending => 'warning',
+            self::Confirmed => 'info',
+            self::CheckedIn => 'primary',
+            self::Serving => 'primary',
+            self::Completed => 'success',
+            self::Cancelled => 'gray',
+            self::Rejected => 'danger',
+            self::NoShow => 'warning',
         };
     }
 
