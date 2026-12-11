@@ -1,89 +1,88 @@
 <script setup lang="ts">
 import type { Appointment } from '~/types/appointment'
 import type { PaginationMeta } from '~/types/auth'
-import { formatUsd } from '~/utils/date'
+import { extractApiError, formatPhnomPenhDate } from '~/utils/date'
 
 definePageMeta({
+  layout: 'customer',
   middleware: ['auth', 'role'],
   roles: ['customer'],
 })
 
-const { request } = useApi()
-const route = useRoute()
+const { t, locale } = useLocale()
+const { fetchAppointments, cancelAppointment, canCustomerCancel } = useAppointments()
 
-type ScopeFilter = 'upcoming' | 'past' | 'all'
+type TabType = 'upcoming' | 'past'
 
-const scope = ref<ScopeFilter>('upcoming')
+const activeTab = ref<TabType>('upcoming')
 const page = ref(1)
 const appointments = ref<Appointment[]>([])
 const meta = ref<PaginationMeta | null>(null)
 const loading = ref(true)
 const errorMessage = ref('')
-const successMessage = ref(route.query.booked === '1' ? 'Appointment request submitted! Waiting for staff confirmation.' : '')
+const feedbackMessage = ref('')
 
-const cancellingId = ref<number | null>(null)
+const cancelTarget = ref<Appointment | null>(null)
 const cancelReason = ref('')
-const actionLoading = ref(false)
-const actionError = ref('')
+const cancelLoading = ref(false)
+const cancelError = ref('')
 
 async function loadAppointments() {
   loading.value = true
   errorMessage.value = ''
 
   try {
-    const query: Record<string, string | number> = { page: page.value }
-    if (scope.value !== 'all') {
-      query.scope = scope.value
-    }
-
-    const res = await request<Appointment[]>('/appointments', { query })
-    appointments.value = res.data
-    meta.value = res.meta ?? null
+    const res = await fetchAppointments({
+      scope: activeTab.value,
+      page: page.value,
+    })
+    appointments.value = res.items
+    meta.value = res.meta
   } catch (err: unknown) {
-    const fetchErr = err as { data?: { message?: string } }
-    errorMessage.value = fetchErr.data?.message || 'Unable to load your appointments.'
+    errorMessage.value = extractApiError(err, t('common.somethingWentWrong')).message
   } finally {
     loading.value = false
   }
 }
 
-function setScope(nextScope: ScopeFilter) {
-  scope.value = nextScope
+function selectTab(tab: TabType) {
+  if (activeTab.value === tab) return
+  activeTab.value = tab
   page.value = 1
+  feedbackMessage.value = ''
   loadAppointments()
 }
 
-function canCancel(appt: Appointment): boolean {
-  return appt.status === 'pending' || appt.status === 'confirmed'
-}
-
-function openCancelPrompt(id: number) {
-  cancellingId.value = id
+function openCancelDialog(appointment: Appointment) {
+  cancelTarget.value = appointment
   cancelReason.value = ''
-  actionError.value = ''
+  cancelError.value = ''
 }
 
-async function confirmCancel(id: number) {
-  actionLoading.value = true
-  actionError.value = ''
-  successMessage.value = ''
+function closeCancelDialog() {
+  if (cancelLoading.value) return
+  cancelTarget.value = null
+  cancelReason.value = ''
+  cancelError.value = ''
+}
+
+async function handleConfirmCancel() {
+  if (!cancelTarget.value || cancelLoading.value) return
+
+  cancelLoading.value = true
+  cancelError.value = ''
+  feedbackMessage.value = ''
 
   try {
-    await request<Appointment>(`/appointments/${id}/cancel`, {
-      method: 'PATCH',
-      body: {
-        reason: cancelReason.value.trim() || undefined,
-      },
-    })
-    cancellingId.value = null
+    await cancelAppointment(cancelTarget.value.id, cancelReason.value)
+    cancelTarget.value = null
     cancelReason.value = ''
-    successMessage.value = 'Appointment cancelled successfully.'
+    feedbackMessage.value = t('appointments.cancelSuccess')
     await loadAppointments()
   } catch (err: unknown) {
-    const fetchErr = err as { data?: { message?: string } }
-    actionError.value = fetchErr.data?.message || 'Could not cancel this appointment.'
+    cancelError.value = extractApiError(err, t('common.somethingWentWrong')).message
   } finally {
-    actionLoading.value = false
+    cancelLoading.value = false
   }
 }
 
@@ -96,188 +95,197 @@ onMounted(loadAppointments)
 </script>
 
 <template>
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-4">
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">My Appointments</h1>
-        <p class="mt-1 text-sm text-slate-600">
-          View your booking requests, confirmed appointments, and appointment history.
-        </p>
+        <h1 class="text-2xl font-bold text-salon-primary sm:text-3xl">{{ t('appointments.title') }}</h1>
+        <p class="mt-1 text-sm text-salon-muted">{{ t('appointments.subtitle') }}</p>
       </div>
 
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          :disabled="loading"
+          class="min-h-[42px] rounded-xl border border-salon-border bg-white px-3.5 py-2 text-xs font-semibold text-salon-primary hover:bg-salon-bg disabled:opacity-50"
           @click="loadAppointments"
         >
-          Refresh
+          {{ t('common.refresh') }}
         </button>
         <NuxtLink
-          to="/book"
-          class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+          to="/booking"
+          class="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-salon-accent px-4 py-2 text-xs font-semibold text-white hover:bg-salon-accent-hover"
         >
-          Book Appointment
+          {{ t('home.bookCta') }}
         </NuxtLink>
       </div>
     </div>
 
     <div
-      v-if="successMessage"
-      class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+      v-if="feedbackMessage"
+      role="status"
+      class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
     >
-      {{ successMessage }}
+      {{ feedbackMessage }}
     </div>
 
-    <div
-      v-if="actionError"
-      class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-    >
-      {{ actionError }}
-    </div>
-
-    <div class="mt-6 flex gap-2 border-b border-slate-200 pb-3">
+    <!-- Upcoming / History Tabs -->
+    <div role="tablist" class="inline-flex rounded-xl border border-salon-border bg-white p-1">
       <button
-        v-for="tab in (['upcoming', 'past', 'all'] as const)"
-        :key="tab"
+        role="tab"
         type="button"
-        class="rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize"
-        :class="scope === tab ? 'bg-rose-600 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'"
-        @click="setScope(tab)"
+        :aria-selected="activeTab === 'upcoming'"
+        class="min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold transition"
+        :class="
+          activeTab === 'upcoming'
+            ? 'bg-salon-primary text-white'
+            : 'text-salon-muted hover:text-salon-primary'
+        "
+        @click="selectTab('upcoming')"
       >
-        {{ tab }}
+        {{ t('appointments.tabUpcoming') }}
+      </button>
+      <button
+        role="tab"
+        type="button"
+        :aria-selected="activeTab === 'past'"
+        class="min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold transition"
+        :class="
+          activeTab === 'past'
+            ? 'bg-salon-primary text-white'
+            : 'text-salon-muted hover:text-salon-primary'
+        "
+        @click="selectTab('past')"
+      >
+        {{ t('appointments.tabHistory') }}
       </button>
     </div>
 
     <div
       v-if="errorMessage"
-      class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      role="alert"
+      class="rounded-card border border-red-200 bg-red-50 p-5 text-sm text-red-800"
     >
-      {{ errorMessage }}
+      <p>{{ errorMessage }}</p>
+      <button
+        type="button"
+        class="mt-3 rounded-xl border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-800"
+        @click="loadAppointments"
+      >
+        {{ t('common.retry') }}
+      </button>
     </div>
 
-    <div v-else-if="loading" class="mt-6 space-y-3">
+    <div v-else-if="loading" class="space-y-3">
       <div
         v-for="n in 3"
         :key="n"
-        class="h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+        class="h-32 animate-pulse rounded-card border border-salon-border bg-white"
       />
     </div>
 
     <div
       v-else-if="appointments.length === 0"
-      class="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center"
+      class="rounded-card border border-dashed border-salon-border bg-white p-10 text-center"
     >
-      <p class="text-base font-medium text-slate-700">No {{ scope === 'all' ? '' : scope }} appointments found.</p>
+      <p class="text-base font-bold text-salon-primary">
+        {{ activeTab === 'upcoming' ? t('appointments.emptyUpcomingTitle') : t('appointments.emptyHistoryTitle') }}
+      </p>
+      <p class="mt-1 text-sm text-salon-muted">
+        {{ activeTab === 'upcoming' ? t('appointments.emptyUpcomingBody') : t('appointments.emptyHistoryBody') }}
+      </p>
       <NuxtLink
-        to="/services"
-        class="mt-3 inline-block rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+        v-if="activeTab === 'upcoming'"
+        to="/booking"
+        class="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-salon-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-salon-accent-hover"
       >
-        Browse Services
+        {{ t('home.bookCta') }}
       </NuxtLink>
     </div>
 
-    <div v-else class="mt-6 space-y-4">
-      <article
+    <div v-else class="space-y-4">
+      <AppointmentCard
         v-for="appt in appointments"
         :key="appt.id"
-        class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-base font-semibold text-slate-900">{{ appt.service_name }}</h2>
-              <StatusBadge :status="appt.status" :label="appt.status_label" />
-            </div>
-            <p class="mt-1 text-sm text-slate-600">
-              {{ appt.appointment_date }} • {{ appt.start_time }} – {{ appt.end_time }} (UTC+7)
-            </p>
-            <p class="mt-1 text-xs text-slate-500">
-              Price: {{ formatUsd(appt.service_price_formatted) }} • Duration: {{ appt.service_duration_minutes }} min
-            </p>
-          </div>
-
-          <div v-if="canCancel(appt) && cancellingId !== appt.id">
-            <button
-              type="button"
-              class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-              @click="openCancelPrompt(appt.id)"
-            >
-              Cancel Appointment
-            </button>
-          </div>
-        </div>
-
-        <p v-if="appt.notes" class="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          <span class="font-medium text-slate-700">Your notes:</span> {{ appt.notes }}
-        </p>
-
-        <p v-if="appt.rejection_reason" class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          <span class="font-medium">Rejection reason:</span> {{ appt.rejection_reason }}
-        </p>
-
-        <p v-if="appt.cancellation_reason" class="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
-          <span class="font-medium">Cancellation reason:</span> {{ appt.cancellation_reason }}
-        </p>
-
-        <div
-          v-if="cancellingId === appt.id"
-          class="mt-4 rounded-lg border border-red-200 bg-red-50/50 p-3"
-        >
-          <label class="block text-xs font-medium text-slate-700">
-            Cancellation reason (optional)
-          </label>
-          <input
-            v-model="cancelReason"
-            type="text"
-            maxlength="500"
-            placeholder="e.g., Schedule conflict"
-            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-rose-500 focus:outline-none"
-          >
-          <div class="mt-3 flex justify-end gap-2">
-            <button
-              type="button"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              @click="cancellingId = null"
-            >
-              Keep Booking
-            </button>
-            <button
-              type="button"
-              :disabled="actionLoading"
-              class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-              @click="confirmCancel(appt.id)"
-            >
-              {{ actionLoading ? 'Cancelling...' : 'Confirm Cancel' }}
-            </button>
-          </div>
-        </div>
-      </article>
+        :appointment="appt"
+        :can-cancel="canCustomerCancel(appt)"
+        @cancel="openCancelDialog"
+      />
 
       <div
         v-if="meta && meta.last_page > 1"
-        class="flex items-center justify-between pt-2 text-sm text-slate-600"
+        class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-salon-muted"
       >
-        <span>Page {{ meta.current_page }} of {{ meta.last_page }} ({{ meta.total }} total)</span>
+        <span>
+          {{
+            t('common.pageSummary', {
+              current: meta.current_page,
+              total: meta.last_page,
+              count: meta.total,
+            })
+          }}
+        </span>
         <div class="flex gap-2">
           <button
             type="button"
             :disabled="meta.current_page <= 1"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            class="min-h-[38px] rounded-xl border border-salon-border bg-white px-3.5 py-1.5 font-semibold text-salon-primary disabled:opacity-50"
             @click="changePage(meta.current_page - 1)"
           >
-            Previous
+            {{ t('common.previousPage') }}
           </button>
           <button
             type="button"
             :disabled="meta.current_page >= meta.last_page"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 disabled:opacity-50"
+            class="min-h-[38px] rounded-xl border border-salon-border bg-white px-3.5 py-1.5 font-semibold text-salon-primary disabled:opacity-50"
             @click="changePage(meta.current_page + 1)"
           >
-            Next
+            {{ t('common.nextPage') }}
           </button>
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="Boolean(cancelTarget)"
+      :title="t('appointments.cancelDialogTitle')"
+      :description="
+        cancelTarget
+          ? t('appointments.cancelDialogBody', {
+              service: cancelTarget.service_name,
+              date: formatPhnomPenhDate(cancelTarget.appointment_date, locale),
+              time: cancelTarget.start_time,
+            })
+          : ''
+      "
+      :confirm-label="cancelLoading ? t('common.loading') : t('appointments.cancelConfirm')"
+      :cancel-label="t('appointments.cancelKeeping')"
+      :loading="cancelLoading"
+      danger
+      @confirm="handleConfirmCancel"
+      @cancel="closeCancelDialog"
+    >
+      <div class="space-y-2">
+        <p
+          v-if="cancelError"
+          role="alert"
+          class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+        >
+          {{ cancelError }}
+        </p>
+
+        <label for="cancel-reason-list" class="block text-xs font-semibold text-salon-primary">
+          {{ t('appointments.cancelReasonLabel') }}
+          <span class="font-normal text-salon-muted">({{ t('common.optional') }})</span>
+        </label>
+        <input
+          id="cancel-reason-list"
+          v-model="cancelReason"
+          type="text"
+          maxlength="500"
+          :placeholder="t('appointments.cancelReasonPlaceholder')"
+          class="min-h-[42px] w-full rounded-xl border border-salon-border bg-white px-3 py-2 text-sm text-salon-primary focus:border-salon-accent focus:outline-none"
+        >
+      </div>
+    </ConfirmDialog>
   </div>
 </template>

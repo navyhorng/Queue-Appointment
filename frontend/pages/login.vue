@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { extractApiError } from '~/utils/date'
+
 definePageMeta({
+  layout: 'customer',
   middleware: ['guest'],
 })
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+const { t } = useLocale()
 
 const form = reactive({
   email: '',
@@ -13,9 +17,16 @@ const form = reactive({
 })
 
 const errorMessage = ref('')
+const fieldErrors = ref<Record<string, string[]>>({})
+
+const registerLink = computed(() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
+  return redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'
+})
 
 async function handleSubmit() {
   errorMessage.value = ''
+  fieldErrors.value = {}
 
   try {
     const user = await auth.login({
@@ -26,62 +37,74 @@ async function handleSubmit() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : null
     await router.push(redirect || auth.homeRouteForRole(user.role))
   } catch (err: unknown) {
-    const fetchErr = err as { data?: { message?: string } }
-    errorMessage.value = fetchErr.data?.message || 'Unable to sign in. Please check your credentials.'
+    const parsed = extractApiError(err, t('auth.loginError'))
+    errorMessage.value = parsed.message
+    fieldErrors.value = parsed.fieldErrors
   }
 }
 </script>
 
 <template>
-  <div class="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-    <h1 class="text-xl font-bold text-slate-900">Sign in to QueueKH</h1>
-    <p class="mt-1 text-sm text-slate-500">Enter your email and password to continue.</p>
+  <div class="mx-auto max-w-md rounded-card border border-salon-border bg-white p-6 shadow-xs sm:p-8">
+    <h1 class="text-2xl font-bold text-salon-primary">{{ t('auth.loginTitle') }}</h1>
+    <p class="mt-1.5 text-sm text-salon-muted">{{ t('auth.loginSubtitle') }}</p>
 
     <div
       v-if="errorMessage"
-      class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+      role="alert"
+      class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
     >
       {{ errorMessage }}
     </div>
 
-    <form class="mt-5 space-y-4" @submit.prevent="handleSubmit">
+    <form class="mt-6 space-y-4" @submit.prevent="handleSubmit">
       <div>
-        <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
+        <label for="login-email" class="block text-sm font-semibold text-salon-primary">
+          {{ t('auth.emailLabel') }}
+        </label>
         <input
-          id="email"
+          id="login-email"
           v-model="form.email"
           type="email"
           required
           autocomplete="email"
-          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
+          class="mt-1.5 min-h-[46px] w-full rounded-xl border border-salon-border bg-white px-3.5 py-2.5 text-sm text-salon-primary focus:border-salon-accent focus:outline-none focus:ring-2 focus:ring-salon-accent/20"
         >
+        <p v-if="fieldErrors.email?.[0]" class="mt-1 text-xs font-medium text-salon-danger">
+          {{ fieldErrors.email[0] }}
+        </p>
       </div>
 
       <div>
-        <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+        <label for="login-password" class="block text-sm font-semibold text-salon-primary">
+          {{ t('auth.passwordLabel') }}
+        </label>
         <input
-          id="password"
+          id="login-password"
           v-model="form.password"
           type="password"
           required
           autocomplete="current-password"
-          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
+          class="mt-1.5 min-h-[46px] w-full rounded-xl border border-salon-border bg-white px-3.5 py-2.5 text-sm text-salon-primary focus:border-salon-accent focus:outline-none focus:ring-2 focus:ring-salon-accent/20"
         >
+        <p v-if="fieldErrors.password?.[0]" class="mt-1 text-xs font-medium text-salon-danger">
+          {{ fieldErrors.password[0] }}
+        </p>
       </div>
 
       <button
         type="submit"
         :disabled="auth.loading"
-        class="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+        class="min-h-[48px] w-full rounded-xl bg-salon-accent px-5 py-3 text-sm font-semibold text-white transition hover:bg-salon-accent-hover disabled:opacity-50"
       >
-        {{ auth.loading ? 'Signing in...' : 'Sign In' }}
+        {{ auth.loading ? t('auth.signingInButton') : t('auth.signInButton') }}
       </button>
     </form>
 
-    <p class="mt-4 text-center text-sm text-slate-600">
-      New customer?
-      <NuxtLink to="/register" class="font-medium text-rose-600 hover:underline">
-        Create an account
+    <p class="mt-5 text-center text-sm text-salon-muted">
+      {{ t('auth.noAccount') }}
+      <NuxtLink :to="registerLink" class="font-semibold text-salon-accent hover:underline">
+        {{ t('auth.createAccountLink') }}
       </NuxtLink>
     </p>
   </div>
