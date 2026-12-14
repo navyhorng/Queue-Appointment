@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AppointmentStatus;
 use App\Filament\Resources\Appointments\Pages\ListAppointments;
 use App\Filament\Resources\Services\Pages\CreateService;
+use App\Filament\Resources\Users\Pages\EditUser;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
 use App\Models\Service;
@@ -56,6 +57,33 @@ class FilamentAdminTest extends TestCase
         $this->get("/admin/appointments/{$appointment->id}")->assertOk();
         $this->get('/admin/users')->assertOk();
         $this->get('/admin/salon-settings')->assertOk();
+    }
+
+    public function test_owner_can_edit_a_telegram_customer_without_adding_credentials_or_changing_role(): void
+    {
+        $customer = User::factory()->unverified()->create([
+            'telegram_user_id' => 5100000000,
+            'email' => null,
+            'password' => null,
+            'phone' => null,
+        ]);
+        $this->actingAs(User::factory()->owner()->create());
+
+        Livewire::test(EditUser::class, ['record' => $customer->getRouteKey()])
+            ->assertFormFieldIsDisabled('email')
+            ->assertFormFieldIsDisabled('password')
+            ->assertFormFieldIsDisabled('role')
+            ->fillForm(['name' => 'Updated customer'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $customer->id,
+            'name' => 'Updated customer',
+            'role' => 'customer',
+            'email' => null,
+            'password' => null,
+        ]);
     }
 
     public function test_owner_can_create_service_via_filament_resource(): void

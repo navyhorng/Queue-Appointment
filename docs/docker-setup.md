@@ -33,6 +33,10 @@ QueueKH includes a local development `docker-compose.yml` stack configured for `
 
 ## Common Commands
 
+The frontend container keeps its generated `/app/.nuxt` files in a temporary filesystem. This lets you run `npm run build` on the host without replacing the development server's `#app-manifest`. Source edits still sync through the frontend bind mount.
+
+If Vite reports a missing `#app-manifest` after updating an existing stack, run `docker compose up -d --no-deps --force-recreate frontend` from the repository root. Wait for Nuxt to start, then reload the page. This leaves the database and backend running.
+
 - View logs: `docker compose logs -f backend frontend`
 - Stop containers (keeps database data): `docker compose down`
 - Stop and reset database volume: `docker compose down -v`

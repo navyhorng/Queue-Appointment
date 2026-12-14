@@ -54,7 +54,8 @@ class UserResource extends Resource
                             ->maxLength(255),
                         TextInput::make('email')
                             ->email()
-                            ->required()
+                            ->disabled(fn (?User $record): bool => $record?->telegram_user_id !== null && $record->email === null)
+                            ->required(fn (TextInput $component): bool => ! $component->isDisabled())
                             ->maxLength(255)
                             ->unique(ignoreRecord: true),
                         TextInput::make('phone')
@@ -64,8 +65,9 @@ class UserResource extends Resource
                             ->options(UserRole::class)
                             ->default(UserRole::Staff)
                             ->required()
-                            ->disabled(fn (?User $record): bool => $record?->id === auth()->id()),
+                            ->disabled(fn (?User $record): bool => $record?->id === auth()->id() || $record?->telegram_user_id !== null),
                         TextInput::make('password')
+                            ->disabled(fn (?User $record): bool => $record?->telegram_user_id !== null && $record->password === null)
                             ->password()
                             ->revealable()
                             ->minLength(8)
@@ -89,6 +91,7 @@ class UserResource extends Resource
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('email')
+                    ->placeholder('—')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('phone')

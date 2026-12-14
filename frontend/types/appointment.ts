@@ -13,7 +13,7 @@ export type AppointmentStatus =
 export interface AppointmentCustomer {
   id: number
   name: string
-  email: string
+  email: string | null
   phone: string | null
 }
 

@@ -1,12 +1,24 @@
 # QueueKH booking in Telegram and web browsers
 
-**Draft for owner review · 14 December 2026 · Branch `main`**
+**Implemented locally · 14 December 2026 · Branch `main` · Live Telegram acceptance pending**
 
 **Customer requirement** — A new customer can request an appointment using Telegram alone. Later, they can add an email and password to the same QueueKH account and open the same appointment in a browser. Browser registration and sign-in continue to work independently of Telegram.
 
-**Recommendation** — Keep one Nuxt customer interface, one Laravel API and one appointment record per booking. Add a Telegram entry page and customer sign-in method. Keep staff, owner and Filament operations in the browser. This document proposes work only.
+**Implementation** — The Mini App and browser share the Nuxt customer interface, Laravel API and booking records. Staff, owner and Filament operations remain in the browser. Telegram notifications are outside this feature.
 
-**Review guide** — [Six tasks and 5–7 day estimate](#implementation-tasks-after-approval) · [Data and API changes](#proposed-data-and-api-changes) · [Acceptance checks](#acceptance-checklist) · [Owner decisions](#owner-decisions-before-implementation)
+**Guide** — [Configuration](#configuration-and-rollout) · [Data and API changes](#data-and-api-changes) · [Task plan](#implementation-tasks) · [Acceptance checks](#acceptance-checklist)
+
+## Configuration and rollout
+
+1. Deploy the Nuxt frontend and Laravel API on HTTPS staging. Set `NUXT_PUBLIC_API_BASE` to the reachable API URL ending in `/api`. Use a same-origin proxy or allow the frontend origin for API requests, including the Authorization header. Do not use localhost URLs on a phone.
+2. From `backend/`, run `php artisan migrate` on the intended database. Keep a persistent, shared cache such as the existing database cache. The launch replay check and request limits depend on it.
+3. Configure `TELEGRAM_BOT_TOKEN` for the test bot in the Laravel environment only. Leave it blank to disable Telegram authentication. Refresh cached Laravel configuration after changes and keep production debugging off. Never put the token in Nuxt, the repository, a URL or logs.
+4. In [BotFather](https://core.telegram.org/bots/webapps#launching-mini-apps-from-the-menu-button), select the test bot and configure its menu button using `/setmenubutton`. Use **Book appointment** and the frontend [HTTPS URL](https://core.telegram.org/bots/api#webappinfo) ending in `/telegram`. Opening the URL directly in a browser offers ordinary booking. Launch from Telegram for signed customer access.
+5. Test on iOS and Android before enabling the salon bot. Use separate staging and production databases. The app requires no webhook or notification service.
+
+**Session rules** — Laravel accepts signed launch data for five minutes with up to 30 seconds of clock skew into the future. Each successful launch can be exchanged once. The Mini App keeps its one-hour Sanctum token in memory. Add browser credentials within ten minutes of sign-in. For a fresh session, close and reopen the Mini App. Existing customer login on the website remains available.
+
+**Disable or roll back** — Remove the menu button and clear the Laravel bot setting, then refresh configuration. Protected API requests reject Mini App tokens while disabled. Revoke outstanding `telegram-mini-app` tokens before re-enabling if needed. Keep the customer data in place. The migration refuses rollback while Telegram links or missing browser credentials remain. Customers without browser credentials need restored Telegram access to set them up.
 
 ## Customer journeys
 
@@ -25,10 +37,10 @@
 | Area reviewed | Finding and impact |
 | --- | --- |
 | [Laravel routes](../backend/routes/api.php) and [booking service](../backend/app/Services/AppointmentService.php) | Laravel 13 and Sanctum already protect customer bookings. Creation locks salon settings, rechecks availability, snapshots service details and saves the authenticated customer ID. Both clients should use this transaction. |
-| [Users schema](../backend/database/migrations/0001_01_01_000000_create_users_table.php) and [authentication](../backend/app/Http/Controllers/Api/AuthController.php) | Email and password are required today. The current login uses email and a password hash. Telegram's [user data](https://core.telegram.org/bots/webapps#webappuser) includes an ID and name, with no email or phone in the standard object. |
+| [Telegram migration](../backend/database/migrations/2026_12_14_151348_add_telegram_identity_to_users_table.php) and [authentication](../backend/app/Http/Controllers/Api/AuthController.php) | Browser registration requires email and password. Telegram's [user data](https://core.telegram.org/bots/webapps#webappuser) includes an ID and name, with no email or phone in the standard object. |
 | [Nuxt booking page](../frontend/pages/booking/index.vue) and [booking state](../frontend/composables/useBooking.ts) | The four steps already cover service, date/time, details and review. Step 3 checks sign-in. The selected slot and last booking live in Nuxt state. Handle expiry, account changes and resuming the app explicitly. |
 | [API client](../frontend/composables/useApi.ts), [Pinia store](../frontend/stores/auth.ts) and [route guard](../frontend/middleware/auth.ts) | The browser uses a bearer token from `queuekh_token`. The layout, booking page and middleware can each initialize authentication. Coordinate startup so Telegram cannot inherit a browser account or suffer an early login redirect. |
-| [Customer tracking](../backend/app/Services/QueueService.php) and [frontend queue](../frontend/composables/useQueue.ts) | The working tree includes uncommitted Phase 5 changes, including `GET /api/queue/my-status`. Preserve them and confirm the deployment includes them. Queue ordering and staff actions stay unchanged. |
+| [Customer tracking](../backend/app/Services/QueueService.php) and [frontend queue](../frontend/composables/useQueue.ts) | Both clients use the Phase 5 endpoint `GET /api/queue/my-status`. Queue ordering and staff actions stay unchanged. |
 
 ### Baseline checks before implementation
 
@@ -36,13 +48,13 @@
 - Local PHPUnit passed 39 of 42 tests. Three Filament tests could not complete because local PHP lacks `intl`. The project's Docker backend passed **42 of 42 tests with 382 assertions** using in-memory SQLite.
 - These checks cover the current working tree. They do not establish MySQL concurrency behavior, live Telegram integration or browser interaction quality.
 
-## Proposed data and API changes
+## Data and API changes
 
 ### One customer identity
 
 Use one migration on `users`. A single Telegram identity per customer keeps the existing `appointments.customer_id → users.id` relationship and all ownership checks intact.
 
-| Column | Proposed change | Use and constraints |
+| Column | Change | Use and constraints |
 | --- | --- | --- |
 | `telegram_user_id` | Add nullable, unique unsigned BIGINT. | Look up the verified numeric [Telegram user ID](https://core.telegram.org/bots/webapps#webappuser). The unique index prevents duplicate links during concurrent launches. Keep it private. |
 | `email` | Allow NULL and keep the unique index. | Telegram customers can book before adding browser credentials. [MySQL permits multiple NULLs in a unique index](https://dev.mysql.com/doc/refman/8.4/en/create-index.html#unique-indexes). |
@@ -51,21 +63,23 @@ Use one migration on `users`. A single Telegram identity per customer keeps the 
 
 Require either a Telegram identity or a complete browser credential pair on every account write. Browser registration, staff and owner accounts still require email and password. Review Filament user editing and role changes so they cannot create a privileged Telegram login. No appointment, queue or service schema changes are proposed.
 
-### Proposed Laravel endpoints
+### Laravel endpoints
 
-Use the existing `status`, `message`, `data` and `errors` response format, Form Requests and API Resources. Endpoint names are proposals.
+Requests use JSON with `Accept: application/json`. Responses use the existing `status`, `message`, `data` and `errors` envelope. Send the [raw Telegram launch string](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app) as `init_data` in the request body. Login and linking return `data.user` and `data.token`. Later requests send the token as a bearer token. Credential setup returns the updated customer as `data`.
 
 | Method and route | Access and input | Successful result |
 | --- | --- | --- |
 | `POST /api/auth/telegram` | Explicit **Continue with Telegram** action. Laravel verifies raw `init_data`. | `201` for a new customer or `200` for an existing one. Return the customer and a short-lived Sanctum token. |
 | `POST /api/auth/telegram/link` | Verified `init_data` plus proof of the existing active customer's email and password. Reuse the browser credential check. | `200` with the linked customer and Mini App token. Never replace a different link. |
-| `POST /api/user/web-credentials` | Recently authenticated Telegram customer without browser credentials. Accept email, password and confirmation. | `200` with the updated customer. Set both fields together once. Keep the current email verification policy. |
+| `POST /api/user/web-credentials` | Recently authenticated Telegram customer without browser credentials. Send `email`, `password` (at least 8 characters) and `password_confirmation`. | `200` with the updated customer. Set both fields together once. Keep the current email verification policy. |
 
 Use `401` for invalid or expired authentication, `403` for disabled or disallowed accounts, `409` for conflicting identities or repeated setup, `422` for input errors and `429` for rate limits. Expose only a self-service flag such as `has_web_credentials` on the customer's own profile. Allow nullable email in customer and appointment responses.
 
 **Reuse existing routes** — `GET /api/services`, `GET /api/services/{service}`, `GET /api/availability`, `GET` and `POST /api/appointments`, `GET /api/appointments/{appointment}`, `PATCH /api/appointments/{appointment}/cancel`, `GET /api/queue/my-status`, `GET /api/user` and `POST /api/logout`. Keep `POST /api/register` and `POST /api/login` for browsers.
 
-## Implementation tasks after approval
+An unconfigured bot returns `503` on launch. Login and linking share a limit of ten attempts per minute per IP. Credential setup allows five attempts per minute per customer.
+
+## Implementation tasks
 
 Estimates assume one engineer, an available test bot and HTTPS staging. Complete tasks in order. Each row includes the checks needed before moving on.
 
@@ -89,16 +103,18 @@ Estimates assume one engineer, an available test bot and HTTPS staging. Complete
 
 ## Acceptance checklist
 
-- [ ] A new Telegram customer books without browser credentials, reopens the app, adds browser credentials and sees the same appointment ID and history on the website.
-- [ ] A web customer links before booking. Existing history is preserved. Duplicate email, conflicting links, repeated launches and simultaneous setup attempts leave one valid identity per link.
+- [ ] A new Telegram customer books on a real device without browser credentials, reopens the app, adds browser credentials and sees the same appointment ID and history on the website.
+- [x] A web customer links before booking. Existing history is preserved. Duplicate email, conflicting links, repeated launches and simultaneous setup attempts leave one valid identity per link.
 - [ ] Invalid, expired or repeated Telegram data, disabled accounts, staff and owners cannot obtain Telegram customer access. Customers cannot view or cancel each other's records. Signing out or switching users clears prior data.
-- [ ] On real MySQL, two customers in different clients request the last available slot simultaneously. One receives `201`, the other `409` and refreshed times. Test repeated taps and interrupted responses without silently submitting again.
+- [x] On real MySQL, a Telegram customer and a browser customer request the last available slot simultaneously. One receives `201`, the other `409`.
+- [ ] Check refreshed availability, repeated taps and interrupted responses on real devices without silently submitting again.
 - [ ] Both clients respect `Asia/Phnom_Penh`, inactive services, backend prices, cancellation cutoffs and staff confirmation. Staff check-in and service completion appear in the same queue and history. Dashboard totals count each appointment once.
 - [ ] Check Telegram on iOS and Android, mobile Safari/Chrome and desktop browsers. Cover Khmer and English, loading, empty states, slow network, keyboard, Back, resume and sign-out. Run the Docker PHPUnit suite and Nuxt production build again.
 - [ ] Rehearse disabling the Telegram entry and endpoints, revoking Mini App tokens and keeping browser service available. Preserve the nullable schema and customer records while Telegram-only accounts exist. Document how affected customers regain access before any schema rollback.
 
-## Owner decisions before implementation
+## Verification and remaining work
 
-1. Approve the proposed one-to-one Telegram link, nullable browser credentials and three new endpoints.
-2. Confirm optional phone and in-app status checks are acceptable for salon staff. Without browser credentials, customers depend on access to their Telegram account.
-3. Confirm where the estimated 5–7 days fit in the MVP schedule. The browser release and its acceptance tests remain the priority if there is no capacity.
+- The final Docker run passed **54 tests and 494 assertions**. The Nuxt production build, Vue type check with temporary TypeScript tooling and Laravel Pint checks passed. The local QueueKH database has the migration applied.
+- [Laravel feature coverage](../backend/tests/Feature/TelegramAuthTest.php) includes signed launches, repeated sign-in, booking, browser setup, linking, account conflicts, role and account restrictions, expiry, replay and validation. Run `php artisan test` in the backend container with PHP `intl`.
+- Local MySQL checks used a separate test database. A simultaneous last-slot booking yielded one `201` and one `409`. Concurrent launches returned a single customer and concurrent browser setup accepted one change.
+- Chrome used a simulated Telegram interface and signed test data with the real Nuxt and Laravel applications. Checks passed for mobile booking, Back and resume, switching to Khmer, adding browser credentials, matching appointment references, linking after an invalid password, separate sessions on reload and standalone desktop booking. Actual Telegram clients, HTTPS staging, the salon bot and production rollback still need acceptance checks.

@@ -3,7 +3,8 @@ export type UserRole = 'customer' | 'staff' | 'owner'
 export interface User {
   id: number
   name: string
-  email: string
+  email: string | null
+  has_web_credentials?: boolean
   phone: string | null
   role: UserRole
   is_active: boolean
@@ -28,4 +29,10 @@ export interface ApiResponse<T> {
 export interface AuthPayload {
   user: User
   token: string
+}
+
+export interface WebCredentials {
+  email: string
+  password: string
+  password_confirmation: string
 }

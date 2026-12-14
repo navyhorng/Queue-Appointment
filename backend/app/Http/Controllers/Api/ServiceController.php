@@ -8,6 +8,7 @@ use App\Http\Requests\Service\UpdateServiceRequest;
 use App\Http\Requests\Service\UpdateServiceStatusRequest;
 use App\Http\Resources\ServiceResource;
 use App\Models\Service;
+use App\Services\TelegramAuthService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,7 @@ class ServiceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user('sanctum');
-        $includeInactive = $user?->isOwner() && $request->boolean('include_inactive');
+        $includeInactive = $request->boolean('include_inactive') && $this->canViewInactive($request);
 
         $query = Service::query()->orderBy('name');
 
@@ -35,9 +35,7 @@ class ServiceController extends Controller
 
     public function show(Request $request, Service $service): JsonResponse
     {
-        $user = $request->user('sanctum');
-
-        if (! $service->is_active && ! ($user?->isOwner() ?? false)) {
+        if (! $service->is_active && ! $this->canViewInactive($request)) {
             return ApiResponse::error('Resource not found.', 404);
         }
 
@@ -45,6 +43,14 @@ class ServiceController extends Controller
             new ServiceResource($service),
             'Service fetched successfully.',
         );
+    }
+
+    private function canViewInactive(Request $request): bool
+    {
+        $user = $request->user('sanctum');
+
+        return $user?->is_active && $user->isOwner()
+            && $user->currentAccessToken()?->name !== TelegramAuthService::TOKEN_NAME;
     }
 
     public function store(StoreServiceRequest $request): JsonResponse

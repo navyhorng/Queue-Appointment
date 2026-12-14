@@ -19,6 +19,10 @@ onMounted(() => {
   <div
     class="flex min-h-screen flex-col bg-salon-bg font-sans text-salon-primary antialiased"
     :class="isKhmer ? 'leading-relaxed' : 'leading-normal'"
+    :style="auth.inTelegram ? {
+      paddingTop: 'calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))',
+      paddingBottom: 'calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px))',
+    } : undefined"
   >
     <CustomerHeader />
 

@@ -10,11 +10,16 @@ use App\Http\Controllers\Api\CustomerQueueController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\StaffAppointmentController;
 use App\Http\Controllers\Api\StaffQueueController;
+use App\Http\Controllers\Api\TelegramAuthController;
 use Illuminate\Support\Facades\Route;
 
 // Authentication
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::middleware('throttle:10,1,telegram-launch')->group(function (): void {
+    Route::post('/auth/telegram', [TelegramAuthController::class, 'authenticate']);
+    Route::post('/auth/telegram/link', [TelegramAuthController::class, 'authenticate'])->name('telegram.link');
+});
 
 // Public salon catalog & availability
 Route::get('/services', [ServiceController::class, 'index']);
@@ -44,6 +49,9 @@ Route::middleware(['auth:sanctum', 'role'])->group(function (): void {
 
     // Customer appointments & queue tracking
     Route::middleware('role:customer')->group(function (): void {
+        Route::post('/user/web-credentials', [TelegramAuthController::class, 'setWebCredentials'])
+            ->middleware('throttle:5,1,telegram-credentials');
+
         Route::prefix('appointments')->group(function (): void {
             Route::get('/', [AppointmentController::class, 'index']);
             Route::post('/', [AppointmentController::class, 'store']);

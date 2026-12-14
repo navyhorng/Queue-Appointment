@@ -116,7 +116,8 @@ class AppointmentResource extends Resource
                             ->label('Customer Phone')
                             ->placeholder('—'),
                         TextEntry::make('customer.email')
-                            ->label('Customer Email'),
+                            ->label('Customer Email')
+                            ->placeholder('—'),
                         TextEntry::make('service_name_snapshot')
                             ->label('Service (Booked)'),
                         TextEntry::make('service_price_snapshot')

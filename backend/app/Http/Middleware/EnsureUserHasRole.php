@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\TelegramAuthService;
 use App\Support\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,6 +25,11 @@ class EnsureUserHasRole
 
         if (! $user->is_active) {
             return ApiResponse::error('Your account has been deactivated.', 403);
+        }
+
+        if ($user->currentAccessToken()?->name === TelegramAuthService::TOKEN_NAME
+            && (! $user->isCustomer() || $user->telegram_user_id === null || blank(config('services.telegram.bot_token')))) {
+            return ApiResponse::error('Telegram access is unavailable.', 403);
         }
 
         if ($roles !== [] && ! in_array($user->role->value, $roles, true)) {

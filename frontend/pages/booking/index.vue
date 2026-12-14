@@ -10,6 +10,7 @@ definePageMeta({
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const telegram = auth.inTelegram ? useTelegram().app() : undefined
 const { t } = useLocale()
 const { fetchServices } = useServices()
 const { draft, selectService, setDate, selectSlot, setStep, fetchAvailability, submitBooking } = useBooking()
@@ -25,6 +26,7 @@ const slotError = ref('')
 const stepError = ref('')
 const fieldErrors = ref<Record<string, string[]>>({})
 const submitting = ref(false)
+let availabilityRequest = 0
 
 const selectedService = computed(() =>
   services.value.find((svc) => svc.id === draft.value.serviceId) ?? null,
@@ -62,8 +64,10 @@ async function loadServices() {
 }
 
 async function loadAvailability() {
+  const requestId = ++availabilityRequest
   if (!draft.value.serviceId || !draft.value.date) {
     availability.value = null
+    loadingSlots.value = false
     return
   }
 
@@ -72,6 +76,7 @@ async function loadAvailability() {
 
   try {
     const data = await fetchAvailability(draft.value.serviceId, draft.value.date)
+    if (requestId !== availabilityRequest) return
     availability.value = data
 
     // Keep previously chosen slot only if still available on backend
@@ -81,22 +86,25 @@ async function loadAvailability() {
       )
       if (!stillValid) {
         selectSlot('', '')
+        if (draft.value.step > 2) {
+          setStep(2)
+          stepError.value = t('booking.slotUnavailableError')
+        }
       }
     }
   } catch (err: unknown) {
+    if (requestId !== availabilityRequest) return
     availability.value = null
     slotError.value = extractApiError(err, t('common.somethingWentWrong')).message
   } finally {
-    loadingSlots.value = false
+    if (requestId === availabilityRequest) loadingSlots.value = false
   }
 }
 
 watch(
   () => [draft.value.serviceId, draft.value.date],
   () => {
-    if (draft.value.serviceId && draft.value.date) {
-      loadAvailability()
-    }
+    loadAvailability()
   },
 )
 
@@ -138,6 +146,7 @@ function goNext() {
 }
 
 function goBack() {
+  if (submitting.value) return
   stepError.value = ''
   if (draft.value.step > 1) {
     setStep((draft.value.step - 1) as 1 | 2 | 3 | 4)
@@ -171,12 +180,38 @@ async function handleSubmit() {
   }
 }
 
+function refreshOnResume() {
+  if (!document.hidden && !submitting.value && !loadingSlots.value && draft.value.serviceId) {
+    loadAvailability()
+  }
+}
+
+watch(() => draft.value.step, (step) => {
+  if (step > 1) telegram?.BackButton?.show()
+  else telegram?.BackButton?.hide()
+})
+
+onBeforeUnmount(() => {
+  ++availabilityRequest
+  if (!telegram) return
+  telegram.BackButton?.offClick(goBack)
+  telegram.BackButton?.hide()
+  telegram.offEvent('activated', refreshOnResume)
+  document.removeEventListener('visibilitychange', refreshOnResume)
+})
+
 onMounted(async () => {
+  if (telegram) {
+    telegram.BackButton?.onClick(goBack)
+    if (draft.value.step > 1) telegram.BackButton?.show()
+    telegram.onEvent('activated', refreshOnResume)
+    document.addEventListener('visibilitychange', refreshOnResume)
+  }
   if (!auth.initialized) {
     await auth.fetchUser()
   }
   await loadServices()
-  if (draft.value.serviceId && draft.value.date) {
+  if (draft.value.serviceId && draft.value.date && !loadingSlots.value) {
     await loadAvailability()
   }
 })
@@ -323,7 +358,7 @@ onMounted(async () => {
           </div>
           <div>
             <p class="text-xs text-salon-muted">{{ t('booking.customerEmail') }}</p>
-            <p class="mt-0.5 truncate font-medium text-salon-primary">{{ auth.user.email }}</p>
+            <p class="mt-0.5 truncate font-medium text-salon-primary">{{ auth.user.email || t('common.notProvided') }}</p>
           </div>
           <div>
             <p class="text-xs text-salon-muted">{{ t('booking.customerPhone') }}</p>

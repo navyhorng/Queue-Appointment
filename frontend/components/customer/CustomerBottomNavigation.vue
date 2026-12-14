@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
+const auth = useAuthStore()
 const { t } = useLocale()
 
 interface BottomNavItem {
@@ -46,6 +47,7 @@ const items = computed<BottomNavItem[]>(() => [
 <template>
   <nav
     aria-label="Mobile bottom navigation"
+    :style="auth.inTelegram ? { paddingBottom: 'calc(var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom)) + var(--tg-content-safe-area-inset-bottom, 0px))' } : undefined"
     class="fixed inset-x-0 bottom-0 z-40 border-t border-salon-border bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:hidden"
   >
     <div class="mx-auto grid max-w-lg grid-cols-5">

@@ -3,6 +3,14 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt'],
+  hooks: {
+    'vite:extendConfig'(config, { isClient }) {
+      // Let Nuxt warm the client after Nitro writes the development manifest.
+      if (isClient && config.server?.warmup) {
+        config.server.warmup.clientFiles = []
+      }
+    },
+  },
   components: [
     { path: '~/components', pathPrefix: false },
   ],
