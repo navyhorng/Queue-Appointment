@@ -10,6 +10,7 @@ use App\Http\Resources\AppointmentResource;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
 use App\Services\AppointmentService;
+use App\Services\QueueService;
 use App\Support\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ class AppointmentController extends Controller
 {
     public function __construct(
         private readonly AppointmentService $appointmentService,
+        private readonly QueueService $queueService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -54,6 +56,7 @@ class AppointmentController extends Controller
         }
 
         $appointments = $query->paginate($perPage);
+        $this->queueService->attachQueuePositions($appointments->items());
 
         return ApiResponse::paginated(
             $appointments,
@@ -86,6 +89,7 @@ class AppointmentController extends Controller
         Gate::authorize('view', $appointment);
 
         $appointment->load(['customer', 'service', 'handler']);
+        $appointment->setAttribute('queue_position', $this->queueService->queuePositionFor($appointment));
 
         return ApiResponse::success(
             new AppointmentResource($appointment),

@@ -1,67 +1,31 @@
-import type { Appointment } from '~/types/appointment'
-import type { CustomerQueueEntry, CustomerQueueSnapshot, CustomerQueueStatus } from '~/types/queue'
-import { getPhnomPenhToday } from '~/utils/date'
-
-function mapAppointmentToQueueStatus(appointment: Appointment): CustomerQueueStatus | null {
-  if (appointment.status === 'serving') return 'serving'
-  if (appointment.status === 'checked_in') {
-    return appointment.called_at ? 'called' : 'waiting'
-  }
-  if (appointment.status === 'completed' && appointment.queue_number !== null) return 'completed'
-  if (appointment.status === 'no_show' && appointment.queue_number !== null) return 'skipped'
-  return null
-}
-
-function buildQueueEntry(appointment: Appointment): CustomerQueueEntry | null {
-  const status = mapAppointmentToQueueStatus(appointment)
-  if (!status || appointment.queue_number === null) {
-    return null
-  }
-
-  const peopleAhead =
-    status === 'waiting' && typeof appointment.queue_position === 'number'
-      ? Math.max(0, appointment.queue_position - 1)
-      : null
-
-  return {
-    appointment,
-    queueNumber: appointment.queue_number,
-    queueDate: appointment.appointment_date,
-    status,
-    // Never fabricated on client; populated only when provided by backend.
-    currentlyServingNumber: null,
-    peopleAhead,
-    estimatedWaitMinutes: null,
-  }
-}
+import type { CustomerQueueApiResponse, CustomerQueueEntry, CustomerQueueSnapshot } from '~/types/queue'
 
 export function useQueue() {
-  const { fetchAppointments } = useAppointments()
+  const { request } = useApi()
 
   async function fetchMyQueueSnapshot(): Promise<CustomerQueueSnapshot> {
-    const today = getPhnomPenhToday()
-    const { items } = await fetchAppointments({ scope: 'all', page: 1, perPage: 30 })
+    const res = await request<CustomerQueueApiResponse>('/queue/my-status')
+    const data = res.data
 
-    const todaysAppointments = items.filter((appt) => appt.appointment_date === today)
-
-    const priorityOrder: CustomerQueueStatus[] = ['serving', 'called', 'waiting', 'completed', 'skipped']
-    const queueEntries = todaysAppointments
-      .map(buildQueueEntry)
-      .filter((entry): entry is CustomerQueueEntry => entry !== null)
-      .sort((a, b) => priorityOrder.indexOf(a.status) - priorityOrder.indexOf(b.status))
-
-    const activeEntry = queueEntries[0] ?? null
-    const confirmedToday =
-      todaysAppointments.find((appt) => appt.status === 'confirmed') ?? null
-    const pendingToday =
-      todaysAppointments.find((appt) => appt.status === 'pending') ?? null
+    let activeEntry: CustomerQueueEntry | null = null
+    if (data.active_entry) {
+      activeEntry = {
+        appointment: data.active_entry.appointment,
+        queueNumber: data.active_entry.queue_number,
+        queueDate: data.active_entry.queue_date,
+        status: data.active_entry.queue_status,
+        currentlyServingNumber: data.currently_serving_number,
+        peopleAhead: data.active_entry.people_ahead,
+        estimatedWaitMinutes: data.active_entry.estimated_wait_minutes,
+      }
+    }
 
     return {
-      today,
+      today: data.date,
       activeEntry,
-      confirmedToday,
-      pendingToday,
-      lastUpdatedAt: new Date().toISOString(),
+      confirmedToday: data.confirmed_today,
+      pendingToday: data.pending_today,
+      lastUpdatedAt: data.last_updated_at,
     }
   }
 

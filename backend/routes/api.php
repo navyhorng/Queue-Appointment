@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\AdminDashboardController;
+use App\Http\Controllers\Api\AdminSettingController;
+use App\Http\Controllers\Api\AdminStaffController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
+use App\Http\Controllers\Api\CustomerQueueController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\StaffAppointmentController;
 use App\Http\Controllers\Api\StaffQueueController;
@@ -22,19 +26,32 @@ Route::middleware(['auth:sanctum', 'role'])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'user']);
 
-    // Owner-only service management
+    // Owner-only service management & admin dashboard APIs
     Route::middleware('role:owner')->group(function (): void {
         Route::post('/services', [ServiceController::class, 'store']);
         Route::put('/services/{service}', [ServiceController::class, 'update']);
         Route::patch('/services/{service}/status', [ServiceController::class, 'updateStatus']);
+
+        Route::prefix('admin')->group(function (): void {
+            Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+            Route::get('/staff', [AdminStaffController::class, 'index']);
+            Route::post('/staff', [AdminStaffController::class, 'store']);
+            Route::patch('/staff/{user}/status', [AdminStaffController::class, 'updateStatus']);
+            Route::get('/settings', [AdminSettingController::class, 'show']);
+            Route::put('/settings', [AdminSettingController::class, 'update']);
+        });
     });
 
-    // Customer appointments
-    Route::middleware('role:customer')->prefix('appointments')->group(function (): void {
-        Route::get('/', [AppointmentController::class, 'index']);
-        Route::post('/', [AppointmentController::class, 'store']);
-        Route::get('/{appointment}', [AppointmentController::class, 'show']);
-        Route::patch('/{appointment}/cancel', [AppointmentController::class, 'cancel']);
+    // Customer appointments & queue tracking
+    Route::middleware('role:customer')->group(function (): void {
+        Route::prefix('appointments')->group(function (): void {
+            Route::get('/', [AppointmentController::class, 'index']);
+            Route::post('/', [AppointmentController::class, 'store']);
+            Route::get('/{appointment}', [AppointmentController::class, 'show']);
+            Route::patch('/{appointment}/cancel', [AppointmentController::class, 'cancel']);
+        });
+
+        Route::get('/queue/my-status', [CustomerQueueController::class, 'myStatus']);
     });
 
     // Staff & Owner appointment management

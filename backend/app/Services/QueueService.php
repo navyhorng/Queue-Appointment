@@ -270,4 +270,218 @@ class QueueService
 
         return $ahead + 1;
     }
+
+    /**
+     * Batch-attach backend-computed queue_position onto a collection of appointments without N+1 queries.
+     *
+     * @param  iterable<int, Appointment>  $appointments
+     */
+    public function attachQueuePositions(iterable $appointments): void
+    {
+        $checkedIn = collect($appointments)->filter(
+            static fn (Appointment $appt): bool => $appt->status === AppointmentStatus::CheckedIn
+                && $appt->queue_number !== null,
+        );
+
+        if ($checkedIn->isEmpty()) {
+            return;
+        }
+
+        $dates = $checkedIn->pluck('appointment_date')->unique()->values()->all();
+
+        $orderedByDate = Appointment::query()
+            ->whereIn('appointment_date', $dates)
+            ->where('status', AppointmentStatus::CheckedIn->value)
+            ->whereNotNull('queue_number')
+            ->orderBy('queue_number')
+            ->orderBy('checked_in_at')
+            ->orderBy('id')
+            ->get(['id', 'appointment_date', 'queue_number'])
+            ->groupBy('appointment_date');
+
+        $positionMap = [];
+        foreach ($orderedByDate as $date => $rows) {
+            foreach ($rows->values() as $index => $row) {
+                $positionMap[$date][$row->id] = $index + 1;
+            }
+        }
+
+        foreach ($checkedIn as $appt) {
+            $pos = $positionMap[$appt->appointment_date][$appt->id] ?? null;
+            $appt->setAttribute('queue_position', $pos);
+        }
+    }
+
+    /**
+     * Build the authenticated customer's live queue tracking snapshot for today (Asia/Phnom_Penh).
+     * Never exposes other customers' personal details — only aggregate queue numbers & wait estimates.
+     *
+     * @return array{
+     *     date: string,
+     *     timezone: string,
+     *     last_updated_at: string,
+     *     currently_serving_number: int|null,
+     *     active_entry: array{
+     *         queue_number: int,
+     *         queue_date: string,
+     *         queue_status: string,
+     *         queue_position: int|null,
+     *         people_ahead: int|null,
+     *         estimated_wait_minutes: int|null,
+     *         appointment: Appointment
+     *     }|null,
+     *     confirmed_today: Appointment|null,
+     *     pending_today: Appointment|null
+     * }
+     */
+    public function getCustomerQueueStatus(User $customer): array
+    {
+        $now = Carbon::now(SalonSetting::TIMEZONE);
+        $today = $now->toDateString();
+        $settings = SalonSetting::current();
+
+        $todaysCustomerAppointments = Appointment::query()
+            ->with(['service', 'handler'])
+            ->where('customer_id', $customer->id)
+            ->where('appointment_date', $today)
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->get();
+
+        // Only numeric serving queue numbers & durations — zero PII of other customers.
+        $servingToday = Appointment::query()
+            ->where('appointment_date', $today)
+            ->where('status', AppointmentStatus::Serving->value)
+            ->orderBy('started_at')
+            ->orderBy('queue_number')
+            ->get(['id', 'queue_number', 'service_duration_snapshot', 'started_at']);
+
+        $currentlyServingNumber = $servingToday->first()?->queue_number;
+
+        $priority = [
+            'serving' => 0,
+            'called' => 1,
+            'waiting' => 2,
+            'completed' => 3,
+            'skipped' => 4,
+        ];
+
+        $queuedCandidates = $todaysCustomerAppointments
+            ->filter(static fn (Appointment $appt): bool => $appt->queue_number !== null && in_array($appt->status, [
+                AppointmentStatus::Serving,
+                AppointmentStatus::CheckedIn,
+                AppointmentStatus::Completed,
+                AppointmentStatus::NoShow,
+            ], true))
+            ->map(function (Appointment $appt): array {
+                $queueStatus = match ($appt->status) {
+                    AppointmentStatus::Serving => 'serving',
+                    AppointmentStatus::CheckedIn => $appt->called_at !== null ? 'called' : 'waiting',
+                    AppointmentStatus::Completed => 'completed',
+                    AppointmentStatus::NoShow => 'skipped',
+                    default => 'waiting',
+                };
+
+                return ['appointment' => $appt, 'queue_status' => $queueStatus];
+            })
+            ->sortBy(static fn (array $item): int => $priority[$item['queue_status']] ?? 99)
+            ->values();
+
+        $activeEntry = null;
+        $selected = $queuedCandidates->first();
+
+        if ($selected !== null) {
+            /** @var Appointment $appt */
+            $appt = $selected['appointment'];
+            $queueStatus = $selected['queue_status'];
+
+            $queuePosition = null;
+            $peopleAhead = null;
+            $estimatedWaitMinutes = null;
+
+            if ($appt->status === AppointmentStatus::CheckedIn && $appt->queue_number !== null) {
+                $waitingAhead = Appointment::query()
+                    ->where('appointment_date', $today)
+                    ->where('status', AppointmentStatus::CheckedIn->value)
+                    ->where('queue_number', '<', $appt->queue_number)
+                    ->get(['service_duration_snapshot']);
+
+                $peopleAhead = $waitingAhead->count();
+                $queuePosition = $peopleAhead + 1;
+                $appt->setAttribute('queue_position', $queuePosition);
+
+                if ($queueStatus === 'waiting') {
+                    $estimatedWaitMinutes = $this->estimateWaitMinutes(
+                        $waitingAhead,
+                        $servingToday,
+                        $settings->max_concurrent_bookings,
+                        $now,
+                    );
+                }
+            }
+
+            $activeEntry = [
+                'queue_number' => (int) $appt->queue_number,
+                'queue_date' => $appt->appointment_date,
+                'queue_status' => $queueStatus,
+                'queue_position' => $queuePosition,
+                'people_ahead' => $peopleAhead,
+                'estimated_wait_minutes' => $estimatedWaitMinutes,
+                'appointment' => $appt,
+            ];
+        }
+
+        $confirmedToday = $todaysCustomerAppointments->first(
+            static fn (Appointment $appt): bool => $appt->status === AppointmentStatus::Confirmed,
+        );
+
+        $pendingToday = $todaysCustomerAppointments->first(
+            static fn (Appointment $appt): bool => $appt->status === AppointmentStatus::Pending,
+        );
+
+        return [
+            'date' => $today,
+            'timezone' => SalonSetting::TIMEZONE,
+            'last_updated_at' => $now->toIso8601String(),
+            'currently_serving_number' => $currentlyServingNumber,
+            'active_entry' => $activeEntry,
+            'confirmed_today' => $confirmedToday,
+            'pending_today' => $pendingToday,
+        ];
+    }
+
+    /**
+     * Estimate wait time in minutes based on queued durations ahead, currently serving remaining time,
+     * and configured salon concurrent capacity.
+     *
+     * @param  Collection<int, Appointment>  $waitingAhead
+     * @param  Collection<int, Appointment>  $servingToday
+     */
+    private function estimateWaitMinutes(
+        Collection $waitingAhead,
+        Collection $servingToday,
+        int $capacity,
+        Carbon $now,
+    ): int {
+        $slots = max(1, $capacity);
+        $queuedAheadMinutes = (int) $waitingAhead->sum('service_duration_snapshot');
+
+        $servingWaitMinutes = 0;
+        if ($servingToday->count() >= $slots) {
+            $remainingPerChair = $servingToday->map(function (Appointment $serving) use ($now): int {
+                $duration = max(5, (int) $serving->service_duration_snapshot);
+                if (! $serving->started_at) {
+                    return $duration;
+                }
+
+                $elapsed = max(0, (int) $serving->started_at->copy()->setTimezone(SalonSetting::TIMEZONE)->diffInMinutes($now, false));
+
+                return max(5, $duration - $elapsed);
+            });
+
+            $servingWaitMinutes = (int) $remainingPerChair->min();
+        }
+
+        return $servingWaitMinutes + (int) ceil($queuedAheadMinutes / $slots);
+    }
 }
