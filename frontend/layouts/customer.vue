@@ -17,7 +17,7 @@ onMounted(() => {
 
 <template>
   <div
-    class="flex min-h-screen flex-col bg-salon-bg font-sans text-salon-primary antialiased"
+    class="flex min-h-dvh flex-col bg-salon-bg font-sans text-salon-primary antialiased"
     :class="isKhmer ? 'leading-relaxed' : 'leading-normal'"
     :style="auth.inTelegram ? {
       paddingTop: 'calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))',
@@ -26,7 +26,7 @@ onMounted(() => {
   >
     <CustomerHeader />
 
-    <main class="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-12 md:pt-8">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-12 md:pt-8">
       <slot />
     </main>
 

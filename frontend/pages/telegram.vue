@@ -8,7 +8,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { app } = useTelegram()
-const { t, locale } = useLocale()
+const { t, locale, isKhmer } = useLocale()
 const state = ref<'loading' | 'outside' | 'ready' | 'expired' | 'signedOut'>('loading')
 const linking = ref(false)
 const errorKey = ref('')
@@ -73,58 +73,130 @@ async function enter(form?: WebCredentials) {
 
 <template>
   <main
-    class="min-h-dvh bg-salon-bg px-4 font-sans text-salon-primary"
-    style="padding-top: calc(1.5rem + var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px)); padding-bottom: calc(2rem + var(--tg-safe-area-inset-bottom, 0px))"
+    class="flex min-h-dvh flex-col bg-salon-bg px-4 font-sans text-salon-primary antialiased"
+    :class="isKhmer ? 'leading-relaxed' : 'leading-normal'"
+    style="padding-top: calc(1.25rem + var(--tg-content-safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px)); padding-bottom: calc(2rem + var(--tg-safe-area-inset-bottom, 0px))"
   >
-    <div class="mx-auto max-w-md space-y-6">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-lg font-bold">
-          <span class="grid h-9 w-9 place-items-center rounded-xl bg-salon-accent text-white" aria-hidden="true">Q</span>
-          {{ t('brand.name') }}
-        </div>
-        <LanguageSwitcher />
+    <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-between gap-6">
+      <div class="space-y-5">
+        <header class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-salon-primary text-sm font-bold text-salon-accent shadow-xs" aria-hidden="true">
+              Q
+            </span>
+            <div>
+              <p class="text-sm font-bold leading-tight text-salon-primary">{{ t('brand.salonName') }}</p>
+              <p class="text-[11px] leading-tight text-salon-muted">{{ t('brand.location') }}</p>
+            </div>
+          </div>
+          <LanguageSwitcher />
+        </header>
+
+        <section class="overflow-hidden rounded-card border border-salon-border bg-white shadow-sm">
+          <!-- Warm Boutique Header Strip -->
+          <div class="border-b border-salon-border/70 bg-[#F4ECE2] px-6 py-5">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-salon-primary">
+              <span class="h-1.5 w-1.5 rounded-full bg-salon-accent" aria-hidden="true" />
+              {{ t('telegram.badge') }}
+            </span>
+            <h1 class="mt-3 text-2xl font-bold tracking-tight text-salon-primary">
+              {{ t(linking ? 'telegram.linkTitle' : 'home.bookCta') }}
+            </h1>
+            <p class="mt-1.5 text-sm text-salon-primary/75">
+              {{ t(linking ? 'telegram.linkBody' : 'telegram.welcome') }}
+            </p>
+          </div>
+
+          <div class="space-y-5 p-6">
+            <div v-if="state === 'loading'" role="status" class="space-y-3 py-4">
+              <div class="h-12 animate-pulse rounded-xl bg-salon-bg" />
+              <div class="h-11 animate-pulse rounded-xl bg-salon-bg" />
+            </div>
+
+            <template v-else-if="state === 'outside'">
+              <p class="text-sm text-salon-muted">{{ t('telegram.outside') }}</p>
+              <NuxtLink
+                to="/booking"
+                class="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-salon-accent px-4 py-3 text-sm font-semibold text-white transition hover:bg-salon-accent-hover"
+              >
+                {{ t('telegram.browser') }}
+              </NuxtLink>
+            </template>
+
+            <template v-else-if="state !== 'ready'">
+              <p role="status" class="rounded-xl bg-salon-bg p-4 text-sm text-salon-primary">
+                {{ t(state === 'signedOut' ? 'telegram.signedOut' : 'telegram.expired') }}
+              </p>
+              <button
+                v-if="app()?.initData"
+                type="button"
+                class="min-h-[48px] w-full rounded-xl bg-salon-primary px-4 py-3 text-sm font-semibold text-white"
+                @click="app()?.close()"
+              >
+                {{ t('common.close') }}
+              </button>
+            </template>
+
+            <template v-else>
+              <p v-if="errorKey" role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+                {{ t(errorKey) }}
+              </p>
+
+              <template v-if="linking">
+                <TelegramCredentials :setup="false" :busy="auth.loading" @submit="enter" />
+                <button
+                  type="button"
+                  class="min-h-[44px] w-full rounded-xl border border-salon-border bg-white text-sm font-semibold text-salon-primary hover:bg-salon-bg"
+                  :disabled="auth.loading"
+                  @click="back"
+                >
+                  {{ t('common.back') }}
+                </button>
+              </template>
+
+              <template v-else>
+                <ul class="space-y-2.5 rounded-xl bg-salon-bg p-4 text-xs text-salon-primary/90">
+                  <li class="flex items-center gap-2.5">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-salon-accent/15 text-[11px] font-bold text-salon-accent">1</span>
+                    <span>{{ t('telegram.benefit1') }}</span>
+                  </li>
+                  <li class="flex items-center gap-2.5">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-salon-accent/15 text-[11px] font-bold text-salon-accent">2</span>
+                    <span>{{ t('telegram.benefit2') }}</span>
+                  </li>
+                  <li class="flex items-center gap-2.5">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-salon-accent/15 text-[11px] font-bold text-salon-accent">3</span>
+                    <span>{{ t('telegram.benefit3') }}</span>
+                  </li>
+                </ul>
+
+                <div class="space-y-2.5">
+                  <button
+                    type="button"
+                    :disabled="auth.loading"
+                    class="min-h-[50px] w-full rounded-xl bg-salon-accent px-4 py-3 text-sm font-semibold text-white shadow-xs transition active:scale-[0.99] hover:bg-salon-accent-hover disabled:opacity-50"
+                    @click="enter()"
+                  >
+                    {{ auth.loading ? t('auth.signingInButton') : t('telegram.continue') }}
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="auth.loading"
+                    class="min-h-[46px] w-full rounded-xl border border-salon-border bg-white px-3 py-2.5 text-sm font-semibold text-salon-primary transition hover:bg-salon-bg"
+                    @click="errorKey = ''; linking = true"
+                  >
+                    {{ t('telegram.existing') }}
+                  </button>
+                </div>
+              </template>
+            </template>
+          </div>
+        </section>
       </div>
-      <section class="space-y-5 rounded-card border border-salon-border bg-white p-6 shadow-sm">
-        <div class="space-y-2">
-          <p class="text-xs font-semibold text-salon-muted">{{ t('brand.location') }}</p>
-          <h1 class="text-2xl font-bold">{{ t(linking ? 'telegram.linkTitle' : 'home.bookCta') }}</h1>
-        </div>
-        <p v-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
-        <template v-else-if="state === 'outside'">
-          <p class="text-sm text-salon-muted">{{ t('telegram.outside') }}</p>
-          <a href="/booking" class="block rounded-xl bg-salon-primary p-3 text-center font-semibold text-white">{{ t('telegram.browser') }}</a>
-        </template>
-        <template v-else-if="state !== 'ready'">
-          <p role="status" class="text-sm">{{ t(state === 'signedOut' ? 'telegram.signedOut' : 'telegram.expired') }}</p>
-          <button v-if="app()?.initData" class="w-full rounded-xl bg-salon-primary p-3 text-white" @click="app()?.close()">
-            {{ t('common.close') }}
-          </button>
-        </template>
-        <template v-else>
-          <p class="text-sm leading-relaxed text-salon-muted">{{ t(linking ? 'telegram.linkBody' : 'telegram.welcome') }}</p>
-          <p v-if="errorKey" role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-800">{{ t(errorKey) }}</p>
-          <template v-if="linking">
-            <TelegramCredentials :setup="false" :busy="auth.loading" @submit="enter" />
-            <button class="min-h-[44px] w-full text-sm font-semibold" :disabled="auth.loading" @click="back">{{ t('common.back') }}</button>
-          </template>
-          <template v-else>
-            <button
-              :disabled="auth.loading"
-              class="min-h-[48px] w-full rounded-xl bg-salon-primary px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
-              @click="enter()"
-            >
-              {{ auth.loading ? t('auth.signingInButton') : t('telegram.continue') }}
-            </button>
-            <button
-              :disabled="auth.loading"
-              class="min-h-[46px] w-full rounded-xl border border-salon-border px-3 py-2.5 text-sm font-semibold"
-              @click="errorKey = ''; linking = true"
-            >
-              {{ t('telegram.existing') }}
-            </button>
-          </template>
-        </template>
-      </section>
+
+      <p class="text-center text-[11px] text-salon-muted">
+        {{ t('footer.hours') }}
+      </p>
     </div>
   </main>
 </template>

@@ -33,6 +33,12 @@ export default {
       borderRadius: {
         card: '14px',
       },
+      boxShadow: {
+        xs: '0 1px 2px 0 rgb(41 37 36 / 0.06)',
+      },
+      backdropBlur: {
+        xs: '2px',
+      },
     },
   },
   plugins: [],

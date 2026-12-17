@@ -64,7 +64,20 @@
     "featuredSubtitle": "Transparent prices and estimated durations for every treatment.",
     "seeAllServices": "View All Services",
     "servicesError": "We could not load services right now.",
-    "trackQueueAction": "Track Queue"
+    "trackQueueAction": "Track Queue",
+    "openDaily": "Phnom Penh · UTC+7",
+    "liveQueueTitle": "Your Queue Ticket Today",
+    "quickBook": "Book",
+    "quickServices": "Services",
+    "quickQueue": "My Queue",
+    "quickVisits": "My Visits",
+    "howTitle": "Simple 3-Step Salon Visit",
+    "howStep1Title": "1. Pick a service",
+    "howStep1Body": "Clear prices and durations before you book.",
+    "howStep2Title": "2. Choose an open time",
+    "howStep2Body": "Live salon availability in Phnom Penh time.",
+    "howStep3Title": "3. Check in & track queue",
+    "howStep3Body": "Follow your ticket without waiting in the dark."
   },
   "services": {
     "title": "Salon Services",
@@ -81,7 +94,15 @@
     "defaultDescription": "Professional beauty care tailored to your comfort at our Phnom Penh salon.",
     "notFoundTitle": "Service unavailable",
     "notFoundBody": "This service is no longer active or could not be found.",
-    "priceNote": "Your booked price and duration are locked in when you submit an appointment request."
+    "priceNote": "Your booked price and duration are locked in when you submit an appointment request.",
+    "searchPlaceholder": "Search treatments...",
+    "sortRecommended": "Recommended",
+    "sortPriceAsc": "Lowest price",
+    "sortDurationAsc": "Shortest",
+    "noMatchTitle": "No matching treatments",
+    "noMatchBody": "Try a different keyword or clear your search.",
+    "clearFilters": "Clear Search",
+    "countLabel": "{count} treatments available"
   },
   "booking": {
     "title": "Book an Appointment",
@@ -133,7 +154,18 @@
     "confirmationNextAppointments": "View My Appointments",
     "confirmationNextQueue": "Go to My Queue",
     "confirmationMissingTitle": "Booking summary unavailable",
-    "confirmationMissingBody": "You can view all of your active bookings and references in My Appointments."
+    "confirmationMissingBody": "You can view all of your active bookings and references in My Appointments.",
+    "todayShort": "Today",
+    "tomorrowShort": "Tomorrow",
+    "moreDates": "Pick another date",
+    "periodMorning": "Morning",
+    "periodAfternoon": "Afternoon",
+    "periodEvening": "Evening",
+    "availableSlotsCount": "{count} open",
+    "summaryTitle": "Your Booking",
+    "notSelected": "Not selected yet",
+    "selectedSlotLabel": "Selected time",
+    "changeService": "Change"
   },
   "appointments": {
     "title": "My Appointments",
@@ -210,7 +242,9 @@
     "errorTitle": "Queue status temporarily unavailable",
     "errorBody": "We could not refresh your queue status right now. Please try again in a moment.",
     "bookCta": "Book an Appointment",
-    "viewAppointmentCta": "View Appointment"
+    "viewAppointmentCta": "View Appointment",
+    "estimateTag": "Estimate",
+    "liveBadge": "Salon Queue Pass"
   },
   "telegram": {
     "welcome": "New here? Continue with Telegram to book without an email or phone. If you already use QueueKH on the web, link that account first to keep your appointments together.",
@@ -233,7 +267,11 @@
     "saved": "Browser sign-in is ready. Use your email and password on the QueueKH website.",
     "emailConflict": "This email is unavailable or browser access is already set up. Your appointments are unchanged.",
     "invalid": "Check your email address and password and try again.",
-    "mismatch": "The passwords do not match."
+    "mismatch": "The passwords do not match.",
+    "badge": "Telegram Mini App",
+    "benefit1": "Book in seconds using your Telegram profile",
+    "benefit2": "See real salon availability in Phnom Penh time",
+    "benefit3": "Track your live queue ticket on appointment day"
   },
   "profile": {
     "title": "My Profile",
