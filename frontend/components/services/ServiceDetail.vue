@@ -6,7 +6,7 @@ defineProps<{
   service: Service
 }>()
 
-const { t } = useLocale()
+const { t, serviceName, serviceDescription } = useLocale()
 </script>
 
 <template>
@@ -23,7 +23,7 @@ const { t } = useLocale()
       </div>
 
       <h1 class="mt-4 text-2xl font-bold tracking-tight text-salon-primary sm:text-3xl">
-        {{ service.name }}
+        {{ serviceName(service) }}
       </h1>
 
       <p class="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-salon-primary/75">
@@ -53,7 +53,7 @@ const { t } = useLocale()
           {{ t('services.aboutTitle') }}
         </h2>
         <p class="mt-2.5 text-sm leading-relaxed text-salon-primary/90 sm:text-base">
-          {{ service.description || t('services.defaultDescription') }}
+          {{ serviceDescription(service) }}
         </p>
       </div>
 

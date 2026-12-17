@@ -9,7 +9,7 @@ definePageMeta({
   roles: ['customer'],
 })
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 const { fetchAppointments, cancelAppointment, canCustomerCancel } = useAppointments()
 
 type TabType = 'upcoming' | 'past'
@@ -251,7 +251,7 @@ onMounted(loadAppointments)
       :description="
         cancelTarget
           ? t('appointments.cancelDialogBody', {
-              service: cancelTarget.service_name,
+              service: serviceName(cancelTarget),
               date: formatPhnomPenhDate(cancelTarget.appointment_date, locale),
               time: cancelTarget.start_time,
             })

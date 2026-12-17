@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Events\AppointmentStatusChanged;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
@@ -61,8 +62,10 @@ class QueueService
             ]);
 
             $locked->setAttribute('queue_position', $this->queuePositionFor($locked));
+            $locked->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($locked);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            return $locked;
         });
     }
 
@@ -167,7 +170,10 @@ class QueueService
                 'handled_by' => $actor->id,
             ]);
 
-            return $next->load(['customer', 'service', 'handler']);
+            $next->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($next);
+
+            return $next;
         });
     }
 
@@ -203,7 +209,12 @@ class QueueService
                 'handled_by' => $actor->id,
             ]);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            $locked->load(['customer', 'service', 'handler']);
+            if ($locked->wasChanged('called_at')) {
+                AppointmentStatusChanged::dispatchAfterCommit($locked);
+            }
+
+            return $locked;
         });
     }
 

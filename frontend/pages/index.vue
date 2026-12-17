@@ -8,7 +8,7 @@ definePageMeta({
 })
 
 const auth = useAuthStore()
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 const { fetchServices } = useServices()
 const { fetchAppointments } = useAppointments()
 
@@ -215,7 +215,7 @@ onMounted(async () => {
           </div>
           <div>
             <p class="text-xs font-medium text-white/75">{{ t('home.liveQueueTitle') }}</p>
-            <p class="mt-0.5 text-base font-bold">{{ upcomingAppointment.service_name }}</p>
+            <p class="mt-0.5 text-base font-bold">{{ serviceName(upcomingAppointment) }}</p>
             <div class="mt-1.5">
               <AppointmentStatus :status="upcomingAppointment.status" />
             </div>
@@ -277,7 +277,7 @@ onMounted(async () => {
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
               <p class="text-base font-bold text-salon-primary">
-                {{ upcomingAppointment.service_name }}
+                {{ serviceName(upcomingAppointment) }}
               </p>
               <AppointmentStatus :status="upcomingAppointment.status" />
             </div>

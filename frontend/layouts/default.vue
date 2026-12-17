@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const auth = useAuthStore()
 const router = useRouter()
+const { t } = useLocale()
 
 onMounted(() => {
   if (!auth.initialized) {
@@ -19,7 +20,8 @@ async function handleLogout() {
     <header class="border-b border-slate-200 bg-white">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <NuxtLink to="/" class="flex items-center gap-2 text-lg font-bold text-rose-600">
-          <span>QueueKH</span>
+          <SalonLogo />
+          <span>{{ t('brand.salonName') }}</span>
           <span class="hidden text-xs font-normal text-slate-500 sm:inline">Phnom Penh Salon</span>
         </NuxtLink>
 

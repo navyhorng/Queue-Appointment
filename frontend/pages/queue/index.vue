@@ -8,7 +8,7 @@ definePageMeta({
   roles: ['customer'],
 })
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 const { fetchMyQueueSnapshot } = useQueue()
 
 const snapshot = ref<CustomerQueueSnapshot | null>(null)
@@ -103,7 +103,7 @@ onMounted(() => loadQueue(false))
       <p class="text-sm text-salon-muted">
         {{
           t('queue.confirmedTodayBody', {
-            service: snapshot.confirmedToday.service_name,
+            service: serviceName(snapshot.confirmedToday),
             time: snapshot.confirmedToday.start_time,
           })
         }}
@@ -125,7 +125,7 @@ onMounted(() => loadQueue(false))
       <p class="text-sm text-salon-muted">
         {{
           t('queue.pendingTodayBody', {
-            service: snapshot.pendingToday.service_name,
+            service: serviceName(snapshot.pendingToday),
             time: snapshot.pendingToday.start_time,
           })
         }}

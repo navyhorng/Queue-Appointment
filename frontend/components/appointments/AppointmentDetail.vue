@@ -11,7 +11,7 @@ const emit = defineEmits<{
   cancel: [appointment: Appointment]
 }>()
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 
 interface TimelineItem {
   label: string
@@ -86,7 +86,7 @@ const timeline = computed<TimelineItem[]>(() => {
             </span>
             <AppointmentStatus :status="appointment.status" />
           </div>
-          <h1 class="text-2xl font-bold text-salon-primary">{{ appointment.service_name }}</h1>
+          <h1 class="text-2xl font-bold text-salon-primary">{{ serviceName(appointment) }}</h1>
         </div>
 
         <span class="text-xl font-bold text-salon-accent">

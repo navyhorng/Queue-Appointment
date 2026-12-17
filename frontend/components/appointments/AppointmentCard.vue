@@ -11,7 +11,7 @@ const emit = defineEmits<{
   cancel: [appointment: Appointment]
 }>()
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 
 const dateBadge = computed(() => {
   const parsed = new Date(`${props.appointment.appointment_date}T12:00:00+07:00`)
@@ -62,7 +62,7 @@ const dateBadge = computed(() => {
 
         <div>
           <h2 class="text-base font-bold leading-snug text-salon-primary">
-            {{ appointment.service_name }}
+            {{ serviceName(appointment) }}
           </h2>
           <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-salon-muted sm:text-sm">
             <span class="font-semibold text-salon-primary/85">

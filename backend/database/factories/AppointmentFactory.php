@@ -42,6 +42,7 @@ class AppointmentFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'service_id' => $service->id,
             'service_name_snapshot' => $service->name,
+            'service_name_km_snapshot' => $service->name_km,
             'service_price_snapshot' => $service->price,
             'service_duration_snapshot' => $service->duration_minutes,
         ]);

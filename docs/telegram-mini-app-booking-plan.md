@@ -1,20 +1,103 @@
 # QueueKH booking in Telegram and web browsers
 
-**Implemented locally · 14 December 2026 · Branch `main` · Live Telegram acceptance pending**
+**Mini App and private bot implemented locally · 17 December 2026 · Branch `main` · Live Telegram acceptance pending**
 
 **Customer requirement** — A new customer can request an appointment using Telegram alone. Later, they can add an email and password to the same QueueKH account and open the same appointment in a browser. Browser registration and sign-in continue to work independently of Telegram.
 
-**Implementation** — The Mini App and browser share the Nuxt customer interface, Laravel API and booking records. Staff, owner and Filament operations remain in the browser. Telegram notifications are outside this feature.
+**Implementation** — The Mini App and browser share the Nuxt customer interface, Laravel API and booking records. Staff, owner and Filament operations remain in the browser. Linked customers can receive [automatic Telegram notifications](#automatic-telegram-notifications).
 
-**Guide** — [Configuration](#configuration-and-rollout) · [Data and API changes](#data-and-api-changes) · [Task plan](#implementation-tasks) · [Acceptance checks](#acceptance-checklist)
+**Guide** — [Configuration](#configuration-and-rollout) · [Private bot setup](#private-bot-setup) · [Data and API changes](#data-and-api-changes) · [Task plan](#implementation-tasks) · [Acceptance checks](#acceptance-checklist)
 
 ## Configuration and rollout
 
 1. Deploy the Nuxt frontend and Laravel API on HTTPS staging. Set `NUXT_PUBLIC_API_BASE` to the reachable API URL ending in `/api`. Use a same-origin proxy or allow the frontend origin for API requests, including the Authorization header. Do not use localhost URLs on a phone.
 2. From `backend/`, run `php artisan migrate` on the intended database. Keep a persistent, shared cache such as the existing database cache. The launch replay check and request limits depend on it.
-3. Configure `TELEGRAM_BOT_TOKEN` for the test bot in the Laravel environment only. Leave it blank to disable Telegram authentication. Refresh cached Laravel configuration after changes and keep production debugging off. Never put the token in Nuxt, the repository, a URL or logs.
+3. Configure `TELEGRAM_BOT_TOKEN` for the test bot in the Laravel environment only. Leave it blank to disable Telegram authentication. Refresh cached Laravel configuration after changes and keep production debugging off. Keep the token out of Nuxt, the repository, logs and public URLs. Redact outgoing Telegram API request paths in monitoring tools.
 4. In [BotFather](https://core.telegram.org/bots/webapps#launching-mini-apps-from-the-menu-button), select the test bot and configure its menu button using `/setmenubutton`. Use **Book appointment** and the frontend [HTTPS URL](https://core.telegram.org/bots/api#webappinfo) ending in `/telegram`. Opening the URL directly in a browser offers ordinary booking. Launch from Telegram for signed customer access.
-5. Test on iOS and Android before enabling the salon bot. Use separate staging and production databases. The app requires no webhook or notification service.
+5. Test on iOS and Android before enabling the salon bot. Use separate staging and production databases and bots. The Mini App works independently of the optional chat webhook.
+
+## Private bot setup
+
+The salon bot answers customer requests in one-to-one chats. No database migration or extra worker is needed for chat. Keep the existing shared Laravel cache enabled across all instances.
+
+### Test with two public addresses
+
+Keep test credentials and temporary tunnel URLs in the ignored environment files. Only the API address belongs in Nuxt.
+
+| File | Setting | Value |
+| --- | --- | --- |
+| `backend/.env` | `APP_URL` | Public HTTPS Laravel origin, without `/api` |
+| `backend/.env` | `TELEGRAM_MINI_APP_URL` | Public HTTPS Nuxt origin followed by `/telegram` |
+| `backend/.env` | `APP_DEBUG` | `false` for a public API |
+| `.env` in the project root | `NUXT_PUBLIC_API_BASE` | Public HTTPS Laravel origin followed by `/api` |
+| `.env` in the project root | `QUEUEKH_FRONTEND_MODE` | `preview` builds and serves Nuxt on port 3000. The default `dev` uses hot reload. |
+| `frontend/.env` | `NUXT_PUBLIC_API_BASE` | Same API address for a standalone Nuxt process |
+
+1. Route the frontend hostname to port 3000 and the API hostname to port 8000. All replicas of the same Cloudflare tunnel must serve the same application for that hostname. Routing one connector to a different site can make the Mini App fail intermittently.
+2. Run `docker compose up -d --no-deps --force-recreate frontend` from the project root after changing the API address or preview code. Restart the worker with `docker compose restart telegram-worker`. Wait for Nuxt to finish the build.
+3. Visit the public frontend URL ending in `/telegram` on your phone. It should show QueueKH's browser fallback when opened outside Telegram. Check the API URL ending in `/api/services` for a JSON response. Resolve redirects to another site or 404 errors before using real customer accounts.
+4. Follow the registration steps below. In [@BotFather](https://t.me/BotFather), send `/setmenubutton`, select the same bot as the backend, enter the frontend URL ending in `/telegram` and use **Book appointment** as the label. The menu button opens Nuxt. The webhook goes to Laravel.
+5. Open the bot in a private chat and tap **Start**. Try `/services`, `/language` and `/book`. Use **Continue with Telegram** for a new test customer or link an existing customer first. After booking, run `/appointments`, then follow the [notification test](#automatic-telegram-notifications).
+
+When a [Cloudflare Quick Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) URL changes, update the affected settings, rebuild the Nuxt preview and repeat `php artisan telegram:setup` from the backend. Update BotFather if the frontend address changed.
+
+| Command | What the customer sees |
+| --- | --- |
+| `/start` | A menu with tap targets for all six other actions. Opening it leaves customer accounts unchanged. |
+| `/services` | Active services, prices and durations, five per page. |
+| `/book` | A button that launches the signed Mini App booking flow. Staff still confirm requests. |
+| `/appointments` | The linked customer's upcoming bookings in Phnom Penh time, five per page. **Manage appointments** opens the Mini App for details, history and eligible cancellations. |
+| `/queue` | Today's status and a refresh button. Waiting customers can see their position, people ahead, current serving number and estimated wait when available. |
+| `/language` | Khmer and English buttons. Bot replies, Mini App links and alerts default to Khmer (`km`) regardless of the phone's language. An explicit choice is saved for 90 days per chat. |
+| `/help` | Command list and guidance on using the Mini App. Unknown text also opens help. |
+
+### Register the test bot
+
+1. Set Laravel's `APP_URL` to the public HTTPS backend root, without `/api`. Set `TELEGRAM_MINI_APP_URL` to the HTTPS frontend URL ending in `/telegram`, without a query string or fragment. Use the same `TELEGRAM_BOT_TOKEN` as the Mini App.
+2. Set `TELEGRAM_WEBHOOK_SECRET` to a separate random secret, for example the output of `openssl rand -hex 32`. Keep it in the backend environment. Ensure the reverse proxy passes the `X-Telegram-Bot-Api-Secret-Token` header. Exclude the header and raw update bodies from logs.
+3. Refresh any cached configuration. In `backend/`, run `php artisan telegram:setup --check` to validate local settings offline. This checks URL formats and required settings. Connectivity and credentials require the following live test.
+4. Confirm the target bot belongs to this deployment. Run `php artisan telegram:setup` once to register the default English and Khmer [private command lists](https://core.telegram.org/bots/api#setmycommands) and [webhook](https://core.telegram.org/bots/api#setwebhook). This replaces the bot's previous webhook and those command lists. It requests only messages and callback queries and leaves the existing Mini App menu button in place. Run it again after changing the webhook address, secret or command descriptions.
+5. In a private chat, try `/start`, change language and check the catalog. Open an unlinked account's appointment button and verify the link option. Book, check the pending status, then confirm and check in through the staff browser. Tap **Refresh** to check queue changes. Use a second customer to verify privacy. Verify cancellation in the Mini App and check that the booking leaves the upcoming list. Repeat on Android and iOS.
+
+### Switching to a new bot
+
+Each bot has its own webhook, command lists and [menu button](https://core.telegram.org/bots/features#menu-button). Update `TELEGRAM_BOT_TOKEN` in `backend/.env` and generate a fresh `TELEGRAM_WEBHOOK_SECRET` so updates from the previous bot cannot trigger replies through the new one. Repeat the registration steps above, including `php artisan telegram:setup` from `backend/`. The `--check` option only validates local settings. Restart the notification worker from the project root with `docker compose restart telegram-worker`.
+
+Verify the new bot's menu button opens the frontend URL ending in `/telegram`. When the button launches the Mini App, type `/` in the private chat to see commands or send `/start` for the interactive buttons. Check [getWebhookInfo](https://core.telegram.org/bots/api#getwebhookinfo) for the expected URL, pending updates and delivery errors.
+
+### Webhook behavior
+
+Telegram sends a JSON [Update](https://core.telegram.org/bots/api#update) to `POST /api/telegram/webhook`. Laravel verifies the secret and matches the private chat ID with the sender. Only the sender's linked active customer can read personal results. The bot never collects passwords or issues Sanctum tokens. Signing out of the Mini App ends that session and preserves the Telegram account link, so private chat commands remain available.
+
+Responses follow QueueKH's JSON envelope. Success returns `200` with `status: true` and `data: null`. Groups, unsupported updates, blocked chats, repeated deliveries and excess requests above 30 per sender per minute are acknowledged without another message. A missing or incorrect header returns `403`, malformed JSON updates return `422` and missing configuration or a retryable delivery failure returns `503`. A cache lock prevents simultaneous handling of one update. Successfully handled IDs are cached for one day. Delivery can still repeat if Telegram receives a reply but the HTTP response is lost.
+
+**Disable chat only.** Use Telegram's [deleteWebhook](https://core.telegram.org/bots/api#deletewebhook) and remove the registered private commands with [deleteMyCommands](https://core.telegram.org/bots/api#deletemycommands) for the default language and `km`. Clear `TELEGRAM_WEBHOOK_SECRET` and refresh Laravel configuration. Keep the bot token and menu button for Mini App sign-in.
+
+## Automatic Telegram notifications
+
+The [appointment](../backend/app/Services/AppointmentService.php) and [queue](../backend/app/Services/QueueService.php) services dispatch an [event](../backend/app/Events/AppointmentStatusChanged.php) after the database commits. An [encrypted queued listener](../backend/app/Listeners/SendTelegramAppointmentNotification.php) sends private messages through the same Telegram bot. No additional endpoint, migration or WebSocket server is required.
+
+| Action | Customer message |
+| --- | --- |
+| Staff or owner confirms or rejects a request | Confirmation or rejection, appointment reference, booked service and Phnom Penh schedule |
+| Staff, owner or customer cancels | Cancellation and appointment details |
+| Staff or owner checks in the customer | Check-in confirmation and queue number |
+| Staff or owner uses **Call next** or starts service for an uncalled customer | Turn alert with the queue number and directions to reception |
+
+Only an active customer linked at the time of the change can receive the message. Customers should [start a private chat](https://core.telegram.org/bots#how-do-bots-work) with the salon bot or allow [Mini App write access](https://core.telegram.org/bots/webapps#webappuser). The Mini App may be closed. The worker uses Khmer by default and respects the customer's saved `/language` choice. Signing out of the Mini App preserves the link. The messages omit notes, cancellation reasons and contact information.
+
+### Start and monitor delivery
+
+1. Use the same `TELEGRAM_BOT_TOKEN`, `APP_KEY`, shared cache and database in Laravel and its worker. Set `QUEUE_CONNECTION=database`. Notifications default to enabled when the token is present. The chat webhook is separate from outgoing delivery.
+2. For Docker, start the stack normally or add the worker to an existing stack with `docker compose up -d --no-deps telegram-worker`. Outside Docker, supervise `php artisan queue:work --queue=telegram --sleep=1 --timeout=15` from `backend/`. Restart workers after deploying code or changing cached settings.
+3. Check queue depth with `php artisan queue:monitor database:telegram` and inspect failures with `php artisan queue:failed`. The worker tries a job up to three times, using 5- and 20-second delays for temporary errors and Telegram's [retry delay](https://core.telegram.org/bots/api#responseparameters) for rate limits. Blocked or unknown chats are skipped. Queue insertion failures are logged and leave the committed appointment intact.
+4. To disable outgoing notifications only, set `TELEGRAM_NOTIFICATIONS_ENABLED=false`, refresh cached configuration and restart the worker. Jobs processed while disabled are discarded. Commands and sign-in remain available.
+
+The worker rechecks ownership, Telegram identity, role and status before sending. It drops superseded statuses, past appointment dates and turn alerts older than five minutes. A shared cache lock and a one-day delivery marker suppress duplicate jobs. A network failure after Telegram accepts a message can still cause a repeat. Do not repeat staff actions to resend an alert.
+
+**Live acceptance.** Use a staging bot and consenting test accounts. Close the Mini App, confirm a booking, check in and call the customer. Verify delivery in the selected language and check that a second customer receives nothing. Use separate appointments for rejection and cancellation. Test blocked bot behavior and worker restart before enabling the salon deployment.
+
+## Mini App sessions
 
 **Session rules** — Laravel accepts signed launch data for five minutes with up to 30 seconds of clock skew into the future. Each successful launch can be exchanged once. The Mini App keeps its one-hour Sanctum token in memory. Add browser credentials within ten minutes of sign-in. For a fresh session, close and reopen the Mini App. Existing customer login on the website remains available.
 
@@ -99,7 +182,7 @@ Estimates assume one engineer, an available test bot and HTTPS staging. Complete
 - **Trust and privacy.** Follow [Telegram's server validation procedure](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app). Check the signature, user and `auth_date`, limit retries and reject replayed sign-ins. Never authorize from `initDataUnsafe`, a client-supplied ID or role. Keep the bot secret in Laravel. Exclude raw launch data, credentials and tokens from logs and redirects.
 - **Session separation.** Use [per-token expiration](https://laravel.com/php/docs/13.x/sanctum#token-expiration) for Mini App access. Keep that token in memory, separate from the browser cookie. Revoke it on logout. On expiry or lost state, offer a fresh launch. Clear private data, drafts and cached confirmations when identities change. Never resubmit a booking on resume.
 - **Mobile behavior.** Use [Telegram's client interface](https://core.telegram.org/bots/webapps#initializing-mini-apps) only at the Mini App entry. Support Back within booking steps, safe areas, keyboard resizing and compact screens. Refresh availability on resume. For a missing Telegram context offer normal browser booking. For invalid Telegram authentication show a retry or reopen action.
-- **Salon operations.** A customer may have no phone or email. Staff can identify the booking by customer name and appointment reference. Customers check status in QueueKH. Bot messages, webhooks, notifications, additional booking rules and automatic account merging are outside this proposal.
+- **Salon operations.** A customer may have no phone or email. Staff can identify the booking by customer name and appointment reference. Customers can request status in private chat and receive appointment and queue updates. Booking and cancellation remain in the Mini App. Automatic account merging remains outside this release.
 
 ## Acceptance checklist
 
@@ -114,7 +197,19 @@ Estimates assume one engineer, an available test bot and HTTPS staging. Complete
 
 ## Verification and remaining work
 
-- The final Docker run passed **54 tests and 494 assertions**. The Nuxt production build, Vue type check with temporary TypeScript tooling and Laravel Pint checks passed. The local QueueKH database has the migration applied.
+### Automatic notification checks on 17 December 2026
+
+- The complete Docker suite passed **104 tests with 826 assertions**. The 22 [notification tests](../backend/tests/Feature/TelegramNotificationTest.php) run the Laravel database queue against isolated SQLite with simulated Telegram API responses. They cover the five notification types, commit and rollback, recipient checks, stale and duplicate jobs, language, throttling and failures. Delivery to a real Telegram device remains unverified.
+
+### Private bot checks on 17 December 2026
+
+- The complete Docker PHPUnit suite passed **82 tests with 704 assertions**, including 28 [chat](../backend/tests/Feature/TelegramBotTest.php) and [registration](../backend/tests/Feature/SetupTelegramBotTest.php) cases. Laravel Pint and the Nuxt production build passed.
+- In a 390 × 844 Chrome viewport, the production build opened appointments, the Khmer queue page and booking after sign-in. An invalid destination fell back to booking. Cancellation required confirmation. These checks used a simulated Telegram client and API responses. They verified that requests carried the Mini App token and left the browser token cookie unset.
+- The local settings check passed with temporary HTTPS test values. Live bot registration, HTTPS reachability and real Telegram phone testing remain pending.
+
+### Original Mini App checks on 14 December 2026
+
+- The initial Docker run passed **54 tests and 494 assertions**. The Nuxt production build, Vue type check with temporary TypeScript tooling and Laravel Pint checks passed. The local QueueKH database has the migration applied.
 - [Laravel feature coverage](../backend/tests/Feature/TelegramAuthTest.php) includes signed launches, repeated sign-in, booking, browser setup, linking, account conflicts, role and account restrictions, expiry, replay and validation. Run `php artisan test` in the backend container with PHP `intl`.
 - Local MySQL checks used a separate test database. A simultaneous last-slot booking yielded one `201` and one `409`. Concurrent launches returned a single customer and concurrent browser setup accepted one change.
 - Chrome used a simulated Telegram interface and signed test data with the real Nuxt and Laravel applications. Checks passed for mobile booking, Back and resume, switching to Khmer, adding browser credentials, matching appointment references, linking after an invalid password, separate sessions on reload and standalone desktop booking. Actual Telegram clients, HTTPS staging, the salon bot and production rollback still need acceptance checks.

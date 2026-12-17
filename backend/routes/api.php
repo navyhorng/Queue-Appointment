@@ -11,7 +11,11 @@ use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\StaffAppointmentController;
 use App\Http\Controllers\Api\StaffQueueController;
 use App\Http\Controllers\Api\TelegramAuthController;
+use App\Http\Controllers\Api\TelegramWebhookController;
 use Illuminate\Support\Facades\Route;
+
+// Telegram authenticates updates with a dedicated webhook secret.
+Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook');
 
 // Authentication
 Route::post('/register', [AuthController::class, 'register']);

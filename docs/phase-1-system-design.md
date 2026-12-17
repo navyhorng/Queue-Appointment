@@ -88,7 +88,9 @@ erDiagram
   SERVICES {
     bigint id PK
     string name
+    string name_km "nullable"
     text description
+    text description_km "nullable"
     decimal price "10,2"
     int duration_minutes
     boolean is_active
@@ -101,6 +103,7 @@ erDiagram
     bigint service_id FK
     bigint handled_by FK "nullable"
     string service_name_snapshot
+    string service_name_km_snapshot "nullable"
     decimal service_price_snapshot "10,2"
     int service_duration_snapshot
     date appointment_date
@@ -143,14 +146,14 @@ erDiagram
 #### 4.2 `services`
 1. **Business requirement:** Catalog of salon services with pricing and estimated duration.
 2. **Relationships:** `hasMany(Appointment::class)`.
-3. **Required columns:** `id`, `name`, `description` (nullable), `price` (`decimal(10,2)`), `duration_minutes` (`unsignedSmallInteger`), `is_active` (`boolean`), `created_at`, `updated_at`.
+3. The table stores `id`, `name`, `name_km` (nullable), `description` (nullable), `description_km` (nullable), `price` (`decimal(10,2)`), `duration_minutes` (`unsignedSmallInteger`), `is_active` (`boolean`), `created_at` and `updated_at`.
 4. **Indexes/Constraints:** Index on `is_active`.
 5. **App usage:** Public browsing (active only), Owner service management, booking price/duration lookup.
 
 #### 4.3 `appointments`
 1. **Business requirement:** Core booking and daily queue lifecycle record. Storing queue fields (`queue_number`, `checked_in_at`, `called_at`, `started_at`, `completed_at`) directly on `appointments` avoids redundant tables and guarantees atomic status + queue consistency in one row lock.
 2. **Relationships:** `belongsTo(User::class, 'customer_id')`, `belongsTo(Service::class)`, `belongsTo(User::class, 'handled_by')`.
-3. **Required columns:** `id`, `customer_id`, `service_id`, `handled_by` (nullable), `service_name_snapshot`, `service_price_snapshot` (`decimal(10,2)`), `service_duration_snapshot` (`unsignedSmallInteger`), `appointment_date` (`date`), `start_time` (`time`), `end_time` (`time`), `status` (enum), `queue_number` (`unsignedInteger`, nullable), `checked_in_at`, `called_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `rejection_reason`, `notes`, `created_at`, `updated_at`.
+3. The table stores `id`, `customer_id`, `service_id`, `handled_by` (nullable), `service_name_snapshot`, `service_name_km_snapshot` (nullable), `service_price_snapshot` (`decimal(10,2)`), `service_duration_snapshot` (`unsignedSmallInteger`), `appointment_date` (`date`), `start_time` (`time`), `end_time` (`time`), `status` (enum), `queue_number` (`unsignedInteger`, nullable), `checked_in_at`, `called_at`, `started_at`, `completed_at`, `cancelled_at`, `cancellation_reason`, `rejection_reason`, `notes`, `created_at` and `updated_at`.
 4. **Indexes/Constraints:** Composite index `(appointment_date, status, start_time)` for availability & daily queue queries; index `(customer_id, appointment_date)` for customer history; unique `(appointment_date, queue_number)` (MySQL allows multiple `NULL`s so un-queued appointments don't collide).
 5. **App usage:** Availability conflict checks, booking creation, status transitions, daily queue ordering, owner dashboard aggregation.
 
@@ -225,6 +228,10 @@ All responses use the standard envelope:
 | `POST` | `/api/services` | Owner | Create service |
 | `PUT` | `/api/services/{id}` | Owner | Update service |
 | `PATCH` | `/api/services/{id}/status` | Owner | Activate / deactivate service |
+
+Service responses include English `name` and `description` plus optional `name_km` (255 characters) and `description_km` (2,000 characters). Owners can set both translations when creating or editing a service. An update preserves omitted Khmer fields and clears a translation sent as `null`. The customer catalog searches both languages. Missing Khmer text falls back to English.
+
+Availability, appointment and queue responses include `service_name_km` alongside `service_name`. Bookings save both names with the agreed price and duration. Telegram uses the customer's language for the catalog, appointment history and alerts.
 
 ### Customer Appointments & Availability
 | Method | Endpoint | Access | Purpose |

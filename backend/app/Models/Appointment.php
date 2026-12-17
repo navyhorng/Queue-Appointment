@@ -6,6 +6,7 @@ use App\Enums\AppointmentStatus;
 use Carbon\Carbon;
 use Database\Factories\AppointmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'service_id',
     'handled_by',
     'service_name_snapshot',
+    'service_name_km_snapshot',
     'service_price_snapshot',
     'service_duration_snapshot',
     'appointment_date',
@@ -52,6 +54,23 @@ class Appointment extends Model
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /** @param Builder<self> $query */
+    public function scopeUpcoming(Builder $query, string $today): void
+    {
+        $query->where('appointment_date', '>=', $today)
+            ->whereIn('status', AppointmentStatus::blockingValues())
+            ->orderBy('appointment_date')
+            ->orderBy('start_time')
+            ->orderBy('id');
+    }
+
+    public function serviceNameFor(string $locale): string
+    {
+        return $locale === 'km' && filled($this->service_name_km_snapshot)
+            ? $this->service_name_km_snapshot
+            : $this->service_name_snapshot;
     }
 
     public function startDateTime(): Carbon

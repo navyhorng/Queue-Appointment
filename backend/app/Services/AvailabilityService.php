@@ -86,6 +86,7 @@ class AvailabilityService
             'timezone' => SalonSetting::TIMEZONE,
             'service_id' => $service->id,
             'service_name' => $service->name,
+            'service_name_km' => $service->name_km,
             'duration_minutes' => $service->duration_minutes,
             'open_time' => substr((string) $settings->open_time, 0, 5),
             'close_time' => substr((string) $settings->close_time, 0, 5),

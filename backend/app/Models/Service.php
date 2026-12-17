@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'description', 'price', 'duration_minutes', 'is_active'])]
+#[Fillable(['name', 'name_km', 'description', 'description_km', 'price', 'duration_minutes', 'is_active'])]
 class Service extends Model
 {
     /** @use HasFactory<ServiceFactory> */

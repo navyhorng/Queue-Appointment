@@ -18,7 +18,7 @@ const emit = defineEmits<{
   select: [service: Service]
 }>()
 
-const { t } = useLocale()
+const { t, serviceName, serviceDescription } = useLocale()
 
 const categoryVisual = computed(() => {
   const lower = props.service.name.toLowerCase()
@@ -73,8 +73,8 @@ const categoryVisual = computed(() => {
           </div>
 
           <div class="min-w-0">
-            <h3 class="text-base font-bold leading-snug text-salon-primary">
-              {{ service.name }}
+            <h3 class="break-words text-base font-bold leading-relaxed text-salon-primary">
+              {{ serviceName(service) }}
             </h3>
             <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-salon-muted">
               <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -102,7 +102,7 @@ const categoryVisual = computed(() => {
       </div>
 
       <p class="mt-3 line-clamp-2 text-sm text-salon-muted">
-        {{ service.description || t('services.defaultDescription') }}
+        {{ serviceDescription(service) }}
       </p>
     </div>
 

@@ -2,11 +2,12 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Service;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\Service
+ * @mixin Service
  */
 class ServiceResource extends JsonResource
 {
@@ -18,7 +19,9 @@ class ServiceResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'name_km' => $this->name_km,
             'description' => $this->description,
+            'description_km' => $this->description_km,
             'price' => (float) $this->price,
             'price_formatted' => number_format((float) $this->price, 2, '.', ''),
             'duration_minutes' => $this->duration_minutes,

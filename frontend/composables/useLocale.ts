@@ -1,5 +1,7 @@
 import enMessages from '~/locales/en.json'
 import kmMessages from '~/locales/km.json'
+import type { Appointment } from '~/types/appointment'
+import type { Service } from '~/types/service'
 
 export type AppLocale = 'en' | 'km'
 
@@ -56,11 +58,25 @@ export function useLocale() {
 
   const isKhmer = computed(() => locale.value === 'km')
 
+  function serviceName(item: Service | Appointment): string {
+    if ('service_name' in item) {
+      return isKhmer.value && item.service_name_km ? item.service_name_km : item.service_name
+    }
+    return isKhmer.value && item.name_km ? item.name_km : item.name
+  }
+
+  function serviceDescription(service: Service): string {
+    const description = isKhmer.value && service.description_km ? service.description_km : service.description
+    return description || t('services.defaultDescription')
+  }
+
   return {
     locale,
     isKhmer,
     setLocale,
     toggleLocale,
     t,
+    serviceName,
+    serviceDescription,
   }
 }

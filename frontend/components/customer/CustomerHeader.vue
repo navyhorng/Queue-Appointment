@@ -6,19 +6,14 @@ const { t } = useLocale()
 <template>
   <header class="sticky top-0 z-30 border-b border-salon-border/80 bg-[#FAF8F5]/90 backdrop-blur-md">
     <div
-      class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 sm:px-6"
+      class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 sm:px-6 md:max-lg:h-auto md:max-lg:flex-wrap md:max-lg:gap-y-1 md:max-lg:py-2"
       :class="auth.inTelegram ? 'h-14' : 'h-16'"
     >
       <NuxtLink
         to="/"
         class="flex min-w-0 items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-salon-accent"
       >
-        <span
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-salon-primary text-sm font-bold text-white shadow-xs"
-          aria-hidden="true"
-        >
-          <span class="text-salon-accent">Q</span>
-        </span>
+        <SalonLogo />
         <div class="min-w-0">
           <p class="truncate text-sm font-bold leading-tight text-salon-primary sm:text-base">
             {{ t('brand.salonName') }}
@@ -29,7 +24,7 @@ const { t } = useLocale()
         </div>
       </NuxtLink>
 
-      <CustomerNavigation />
+      <CustomerNavigation class="md:max-lg:order-last md:max-lg:w-full md:max-lg:justify-center" />
 
       <div class="flex shrink-0 items-center gap-2">
         <LanguageSwitcher />

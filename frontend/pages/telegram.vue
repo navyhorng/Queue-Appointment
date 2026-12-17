@@ -8,10 +8,22 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { app } = useTelegram()
-const { t, locale, isKhmer } = useLocale()
+const { t, locale, isKhmer, setLocale } = useLocale()
 const state = ref<'loading' | 'outside' | 'ready' | 'expired' | 'signedOut'>('loading')
 const linking = ref(false)
 const errorKey = ref('')
+
+const destination = computed(() => {
+  if (route.query.view === 'appointments') return '/appointments'
+  if (route.query.view === 'queue') return '/queue'
+  return '/booking'
+})
+const title = computed(() => {
+  if (linking.value) return t('telegram.linkTitle')
+  if (destination.value === '/appointments') return t('profile.myAppointments')
+  if (destination.value === '/queue') return t('queue.title')
+  return t('home.bookCta')
+})
 
 useHead(() => ({
   htmlAttrs: { lang: locale.value },
@@ -37,6 +49,8 @@ onMounted(() => {
   else state.value = new URLSearchParams(location.hash.slice(1)).has('tgWebAppData') ? 'expired' : 'outside'
 
   if (telegram?.initData) {
+    const language = route.query.lang
+    if (language === 'en' || language === 'km') setLocale(language)
     telegram.ready()
     telegram.expand()
     telegram.BackButton?.onClick(back)
@@ -54,7 +68,7 @@ async function enter(form?: WebCredentials) {
   errorKey.value = ''
   try {
     await auth.signInTelegram(data, form ? { email: form.email, password: form.password } : undefined)
-    await router.replace('/booking')
+    await router.replace(destination.value)
   } catch (err: unknown) {
     const { statusCode, fieldErrors } = extractApiError(err, '')
     if (statusCode === 401 && !fieldErrors.email) {
@@ -81,9 +95,7 @@ async function enter(form?: WebCredentials) {
       <div class="space-y-5">
         <header class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <span class="grid h-10 w-10 place-items-center rounded-xl bg-salon-primary text-sm font-bold text-salon-accent shadow-xs" aria-hidden="true">
-              Q
-            </span>
+            <SalonLogo />
             <div>
               <p class="text-sm font-bold leading-tight text-salon-primary">{{ t('brand.salonName') }}</p>
               <p class="text-[11px] leading-tight text-salon-muted">{{ t('brand.location') }}</p>
@@ -100,7 +112,7 @@ async function enter(form?: WebCredentials) {
               {{ t('telegram.badge') }}
             </span>
             <h1 class="mt-3 text-2xl font-bold tracking-tight text-salon-primary">
-              {{ t(linking ? 'telegram.linkTitle' : 'home.bookCta') }}
+              {{ title }}
             </h1>
             <p class="mt-1.5 text-sm text-salon-primary/75">
               {{ t(linking ? 'telegram.linkBody' : 'telegram.welcome') }}
@@ -116,10 +128,10 @@ async function enter(form?: WebCredentials) {
             <template v-else-if="state === 'outside'">
               <p class="text-sm text-salon-muted">{{ t('telegram.outside') }}</p>
               <NuxtLink
-                to="/booking"
+                :to="destination"
                 class="flex min-h-[48px] w-full items-center justify-center rounded-xl bg-salon-accent px-4 py-3 text-sm font-semibold text-white transition hover:bg-salon-accent-hover"
               >
-                {{ t('telegram.browser') }}
+                {{ destination === '/booking' ? t('telegram.browser') : title }}
               </NuxtLink>
             </template>
 

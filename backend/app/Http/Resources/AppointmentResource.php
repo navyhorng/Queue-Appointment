@@ -2,11 +2,12 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Appointment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @mixin \App\Models\Appointment
+ * @mixin Appointment
  */
 class AppointmentResource extends JsonResource
 {
@@ -21,6 +22,7 @@ class AppointmentResource extends JsonResource
             'service_id' => $this->service_id,
             'handled_by' => $this->handled_by,
             'service_name' => $this->service_name_snapshot,
+            'service_name_km' => $this->service_name_km_snapshot,
             'service_price' => (float) $this->service_price_snapshot,
             'service_price_formatted' => number_format((float) $this->service_price_snapshot, 2, '.', ''),
             'service_duration_minutes' => $this->service_duration_snapshot,

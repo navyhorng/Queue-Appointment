@@ -9,7 +9,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 const { fetchAppointmentById, cancelAppointment, canCustomerCancel } = useAppointments()
 
 const appointment = ref<Appointment | null>(null)
@@ -135,7 +135,7 @@ onMounted(loadAppointment)
       :description="
         appointment
           ? t('appointments.cancelDialogBody', {
-              service: appointment.service_name,
+              service: serviceName(appointment),
               date: formatPhnomPenhDate(appointment.appointment_date, locale),
               time: appointment.start_time,
             })

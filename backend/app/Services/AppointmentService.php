@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AppointmentStatus;
+use App\Events\AppointmentStatusChanged;
 use App\Exceptions\BusinessRuleException;
 use App\Models\Appointment;
 use App\Models\SalonSetting;
@@ -47,6 +48,7 @@ class AppointmentService
                 'customer_id' => $customer->id,
                 'service_id' => $service->id,
                 'service_name_snapshot' => $service->name,
+                'service_name_km_snapshot' => $service->name_km,
                 'service_price_snapshot' => $service->price,
                 'service_duration_snapshot' => $service->duration_minutes,
                 'appointment_date' => $appointmentDate,
@@ -80,7 +82,10 @@ class AppointmentService
                 'handled_by' => $actor->id,
             ]);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            $locked->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($locked);
+
+            return $locked;
         });
     }
 
@@ -105,7 +110,10 @@ class AppointmentService
                 'rejection_reason' => $reason,
             ]);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            $locked->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($locked);
+
+            return $locked;
         });
     }
 
@@ -146,7 +154,10 @@ class AppointmentService
                 'cancellation_reason' => $reason,
             ]);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            $locked->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($locked);
+
+            return $locked;
         });
     }
 
@@ -172,7 +183,10 @@ class AppointmentService
                 'cancellation_reason' => $reason,
             ]);
 
-            return $locked->load(['customer', 'service', 'handler']);
+            $locked->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($locked);
+
+            return $locked;
         });
     }
 }

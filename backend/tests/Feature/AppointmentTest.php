@@ -29,6 +29,7 @@ class AppointmentTest extends TestCase
         $customer = User::factory()->create();
         $service = Service::factory()->create([
             'name' => 'Signature Haircut',
+            'name_km' => 'កាត់សក់',
             'price' => 15.00,
             'duration_minutes' => 45,
             'is_active' => true,
@@ -38,6 +39,7 @@ class AppointmentTest extends TestCase
 
         $response = $this->postJson('/api/appointments', [
             'service_id' => $service->id,
+            'service_name_km_snapshot' => 'Untrusted',
             'appointment_date' => '2026-12-09',
             'start_time' => '10:00',
             'notes' => 'Please trim bangs lightly.',
@@ -49,6 +51,7 @@ class AppointmentTest extends TestCase
             ->assertJsonPath('data.start_time', '10:00')
             ->assertJsonPath('data.end_time', '10:45')
             ->assertJsonPath('data.service_name', 'Signature Haircut')
+            ->assertJsonPath('data.service_name_km', 'កាត់សក់')
             ->assertJsonPath('data.service_price_formatted', '15.00')
             ->assertJsonPath('data.service_duration_minutes', 45);
 
@@ -57,6 +60,7 @@ class AppointmentTest extends TestCase
         // Owner later updates service price and duration
         $service->update([
             'name' => 'Premium Haircut',
+            'name_km' => 'កាត់សក់បែបថ្មី',
             'price' => 30.00,
             'duration_minutes' => 60,
         ]);
@@ -64,6 +68,7 @@ class AppointmentTest extends TestCase
         $this->getJson("/api/appointments/{$appointmentId}")
             ->assertOk()
             ->assertJsonPath('data.service_name', 'Signature Haircut')
+            ->assertJsonPath('data.service_name_km', 'កាត់សក់')
             ->assertJsonPath('data.service_price_formatted', '15.00')
             ->assertJsonPath('data.service_duration_minutes', 45);
     }

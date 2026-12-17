@@ -1,3 +1,5 @@
+import en from './locales/en.json'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -16,12 +18,12 @@ export default defineNuxtConfig({
   ],
   app: {
     head: {
-      title: 'QueueKH — Phnom Penh Beauty Salon',
+      title: `${en.brand.salonName} — Phnom Penh Beauty Salon`,
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         {
           name: 'description',
-          content: 'Book beauty salon appointments and track your queue status at QueueKH in Phnom Penh, Cambodia.',
+          content: `Book beauty salon appointments and track your queue status at ${en.brand.salonName} in Phnom Penh, Cambodia.`,
         },
       ],
       link: [

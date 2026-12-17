@@ -47,9 +47,12 @@ class ServiceResource extends Resource
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')
+                            ->label('Name (English)')
                             ->required()
-                            ->maxLength(255)
-                            ->columnSpanFull(),
+                            ->maxLength(255),
+                        TextInput::make('name_km')
+                            ->label('ឈ្មោះសេវាកម្ម (Khmer)')
+                            ->maxLength(255),
                         TextInput::make('price')
                             ->label('Price (USD)')
                             ->required()
@@ -70,9 +73,13 @@ class ServiceResource extends Resource
                             ->default(true)
                             ->columnSpanFull(),
                         Textarea::make('description')
+                            ->label('Description (English)')
                             ->rows(3)
-                            ->maxLength(2000)
-                            ->columnSpanFull(),
+                            ->maxLength(2000),
+                        Textarea::make('description_km')
+                            ->label('ការពិពណ៌នា (Khmer)')
+                            ->rows(3)
+                            ->maxLength(2000),
                     ]),
             ]);
     }
@@ -86,6 +93,11 @@ class ServiceResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->description(fn (Service $record): ?string => $record->description),
+                TextColumn::make('name_km')
+                    ->label('ឈ្មោះសេវាកម្ម')
+                    ->searchable()
+                    ->wrap()
+                    ->description(fn (Service $record): ?string => $record->description_km),
                 TextColumn::make('price')
                     ->money('USD')
                     ->sortable(),

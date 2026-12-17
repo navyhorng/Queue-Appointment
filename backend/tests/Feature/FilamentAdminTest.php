@@ -94,7 +94,9 @@ class FilamentAdminTest extends TestCase
         Livewire::test(CreateService::class)
             ->fillForm([
                 'name' => 'Aromatherapy Spa Facial',
+                'name_km' => 'ថែស្បែកមុខដោយប្រេងក្រអូប',
                 'description' => 'Soothing floral facial session.',
+                'description_km' => 'ម៉ាស្សាមុខថ្នមៗដោយប្រេងក្រអូប។',
                 'price' => 35.00,
                 'duration_minutes' => 60,
                 'is_active' => true,
@@ -104,6 +106,8 @@ class FilamentAdminTest extends TestCase
 
         $this->assertDatabaseHas('services', [
             'name' => 'Aromatherapy Spa Facial',
+            'name_km' => 'ថែស្បែកមុខដោយប្រេងក្រអូប',
+            'description_km' => 'ម៉ាស្សាមុខថ្នមៗដោយប្រេងក្រអូប។',
             'duration_minutes' => 60,
             'is_active' => true,
         ]);

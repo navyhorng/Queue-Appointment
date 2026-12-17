@@ -29,6 +29,7 @@ export interface Appointment {
   service_id: number
   handled_by: number | null
   service_name: string
+  service_name_km: string | null
   service_price: number
   service_price_formatted: string
   service_duration_minutes: number
@@ -67,6 +68,7 @@ export interface AvailabilityResponse {
   timezone: string
   service_id: number
   service_name: string
+  service_name_km: string | null
   duration_minutes: number
   open_time: string
   close_time: string

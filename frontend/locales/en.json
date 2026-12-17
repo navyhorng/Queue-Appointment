@@ -1,7 +1,7 @@
 {
   "brand": {
     "name": "QueueKH",
-    "salonName": "QueueKH Beauty Salon",
+    "salonName": "Glow Studio",
     "location": "Phnom Penh, Cambodia",
     "timezone": "Asia/Phnom_Penh (UTC+7)",
     "tagline": "Calm, reliable salon booking and queue tracking."
@@ -50,7 +50,7 @@
   },
   "home": {
     "badge": "Phnom Penh Beauty Salon",
-    "greetingGuest": "Welcome to QueueKH Beauty Salon",
+    "greetingGuest": "Welcome to Glow Studio",
     "greetingUser": "Welcome back, {name}",
     "subtitle": "Browse salon treatments, pick a time that suits you, and follow your visit smoothly from confirmation to service.",
     "bookCta": "Book an Appointment",
@@ -230,7 +230,7 @@
       "waiting": "You are checked in and in the waiting queue. Please stay nearby and tap Refresh to check when it is your turn.",
       "called": "Your queue number has been called! Please head to the salon chair or reception desk now.",
       "serving": "You are currently being served. Enjoy your beauty treatment!",
-      "completed": "Your appointment is complete. Thank you for visiting QueueKH Beauty Salon!",
+      "completed": "Your appointment is complete. Thank you for visiting Glow Studio!",
       "skipped": "Your turn was marked as missed. Please speak with reception staff if you need help rebooking."
     },
     "noActiveTitle": "No active queue entry today",
@@ -296,7 +296,7 @@
     "loginTitle": "Welcome Back",
     "loginSubtitle": "Sign in to book appointments and check your queue status.",
     "registerTitle": "Create Customer Account",
-    "registerSubtitle": "Join QueueKH Beauty Salon to book and manage your visits.",
+    "registerSubtitle": "Join Glow Studio to book and manage your visits.",
     "nameLabel": "Full Name",
     "emailLabel": "Email Address",
     "phoneLabel": "Phone Number",
@@ -315,7 +315,7 @@
     "registerError": "Could not create your account. Please review the highlighted fields."
   },
   "footer": {
-    "rights": "QueueKH Beauty Salon • Phnom Penh, Cambodia",
+    "rights": "Glow Studio • Phnom Penh, Cambodia",
     "hours": "Local timezone: Asia/Phnom_Penh (UTC+7)"
   }
 }

@@ -55,15 +55,7 @@ class ServiceController extends Controller
 
     public function store(StoreServiceRequest $request): JsonResponse
     {
-        $validated = $request->validated();
-
-        $service = Service::create([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'price' => $validated['price'],
-            'duration_minutes' => $validated['duration_minutes'],
-            'is_active' => $validated['is_active'] ?? true,
-        ]);
+        $service = Service::create($request->validated() + ['is_active' => true]);
 
         return ApiResponse::success(
             new ServiceResource($service),
@@ -74,15 +66,7 @@ class ServiceController extends Controller
 
     public function update(UpdateServiceRequest $request, Service $service): JsonResponse
     {
-        $validated = $request->validated();
-
-        $service->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-            'price' => $validated['price'],
-            'duration_minutes' => $validated['duration_minutes'],
-            'is_active' => $validated['is_active'] ?? $service->is_active,
-        ]);
+        $service->update($request->validated() + ['description' => null]);
 
         return ApiResponse::success(
             new ServiceResource($service->refresh()),

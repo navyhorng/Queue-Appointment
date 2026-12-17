@@ -12,7 +12,7 @@ defineProps<{
   user: User | null
 }>()
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 </script>
 
 <template>
@@ -20,7 +20,7 @@ const { t, locale } = useLocale()
     <dl class="divide-y divide-salon-border/70 text-sm">
       <div class="flex items-start justify-between gap-4 py-2.5 first:pt-0">
         <dt class="text-salon-muted">{{ t('booking.reviewService') }}</dt>
-        <dd class="text-right font-semibold text-salon-primary">{{ service.name }}</dd>
+        <dd class="text-right font-semibold text-salon-primary">{{ serviceName(service) }}</dd>
       </div>
       <div class="flex items-start justify-between gap-4 py-2.5">
         <dt class="text-salon-muted">{{ t('booking.reviewDate') }}</dt>

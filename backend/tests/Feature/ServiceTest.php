@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Appointment;
 use App\Models\Service;
 use App\Models\User;
+use Database\Seeders\ServiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -58,7 +60,9 @@ class ServiceTest extends TestCase
 
         $create = $this->postJson('/api/services', [
             'name' => 'Gel Pedicure',
+            'name_km' => 'លាបជែលក្រចកជើង',
             'description' => 'Full spa pedicure with gel polish.',
+            'description_km' => 'ថែទាំក្រចកជើង និងលាបជែល។',
             'price' => 18.5,
             'duration_minutes' => 60,
         ]);
@@ -66,6 +70,8 @@ class ServiceTest extends TestCase
         $create->assertStatus(201)
             ->assertJsonPath('status', true)
             ->assertJsonPath('data.name', 'Gel Pedicure')
+            ->assertJsonPath('data.name_km', 'លាបជែលក្រចកជើង')
+            ->assertJsonPath('data.description_km', 'ថែទាំក្រចកជើង និងលាបជែល។')
             ->assertJsonPath('data.price_formatted', '18.50')
             ->assertJsonPath('data.duration_minutes', 60)
             ->assertJsonPath('data.is_active', true);
@@ -79,6 +85,8 @@ class ServiceTest extends TestCase
             'duration_minutes' => 75,
         ])->assertOk()
             ->assertJsonPath('data.name', 'Deluxe Gel Pedicure')
+            ->assertJsonPath('data.name_km', 'លាបជែលក្រចកជើង')
+            ->assertJsonPath('data.description_km', 'ថែទាំក្រចកជើង និងលាបជែល។')
             ->assertJsonPath('data.price_formatted', '22.00')
             ->assertJsonPath('data.duration_minutes', 75);
 
@@ -93,6 +101,43 @@ class ServiceTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_update_and_clear_khmer_fields_and_public_can_read_them(): void
+    {
+        $service = Service::factory()->create();
+        $payload = $service->only('name', 'description', 'price', 'duration_minutes');
+        Sanctum::actingAs(User::factory()->owner()->create());
+        $url = "/api/services/{$service->id}";
+
+        $this->putJson($url, $payload + ['name_km' => 'កាត់សក់', 'description_km' => 'កាត់តម្រឹមសក់។'])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.name_km', 'កាត់សក់');
+        $this->putJson($url, $payload + ['name_km' => null, 'description_km' => null])
+            ->assertOk()->assertJsonPath('data.name_km', null)->assertJsonPath('data.description_km', null);
+    }
+
+    public function test_catalog_seed_translates_matching_history_and_preserves_owner_changes(): void
+    {
+        $service = Service::factory()->inactive()->create([
+            'name' => 'Classic Gel Manicure', 'description' => 'Custom treatment', 'price' => 17, 'duration_minutes' => 55,
+        ]);
+        $booking = Appointment::factory()->forService($service)->create();
+        $older = Appointment::factory()->forService($service)->create(['service_name_snapshot' => 'Older name']);
+        $this->seed(ServiceSeeder::class);
+        $this->assertSame('ថែទាំក្រចកដៃ និងលាបពណ៌ជែល', $booking->refresh()->service_name_km_snapshot);
+        $this->assertNull($older->refresh()->service_name_km_snapshot);
+        $this->assertNull($service->refresh()->description_km);
+        $service->update(['name_km' => 'ធ្វើក្រចកដៃ']);
+        $this->seed(ServiceSeeder::class);
+
+        $this->assertDatabaseCount('services', 7);
+        $this->assertDatabaseHas('services', [
+            'id' => $service->id, 'name_km' => 'ធ្វើក្រចកដៃ', 'price' => 17, 'duration_minutes' => 55, 'is_active' => false,
+        ]);
+        $this->assertSame('ថែទាំក្រចកដៃ និងលាបពណ៌ជែល', $booking->refresh()->service_name_km_snapshot);
+        $this->getJson('/api/services')->assertOk()->assertJsonCount(6, 'data')
+            ->assertJsonFragment(['name' => 'Classic Pedicure', 'name_km' => 'ថែទាំក្រចកជើង', 'price' => 12, 'duration_minutes' => 45])
+            ->assertJsonFragment(['name' => 'Hair Coloring', 'name_km' => 'លាបពណ៌សក់', 'price' => 35, 'duration_minutes' => 90]);
+    }
+
     public function test_service_validation_rejects_negative_price_and_invalid_duration(): void
     {
         $owner = User::factory()->owner()->create();
@@ -100,11 +145,13 @@ class ServiceTest extends TestCase
 
         $this->postJson('/api/services', [
             'name' => '',
+            'name_km' => str_repeat('ក', 256),
+            'description_km' => str_repeat('ក', 2001),
             'price' => -5,
             'duration_minutes' => 0,
         ])->assertStatus(422)
             ->assertJsonPath('status', false)
-            ->assertJsonStructure(['errors' => ['name', 'price', 'duration_minutes']]);
+            ->assertJsonStructure(['errors' => ['name', 'name_km', 'description_km', 'price', 'duration_minutes']]);
     }
 
     public function test_customer_and_staff_cannot_manage_services(): void

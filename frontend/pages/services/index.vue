@@ -20,10 +20,8 @@ const sortBy = ref<SortMode>('recommended')
 const filteredServices = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   const list = q
-    ? services.value.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          (s.description && s.description.toLowerCase().includes(q)),
+    ? services.value.filter((s) =>
+        [s.name, s.name_km, s.description, s.description_km].some((text) => text?.toLowerCase().includes(q)),
       )
     : [...services.value]
 

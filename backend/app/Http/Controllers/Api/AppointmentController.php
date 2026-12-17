@@ -39,10 +39,7 @@ class AppointmentController extends Controller
 
         $scope = $request->query('scope');
         if ($scope === 'upcoming') {
-            $query->where('appointment_date', '>=', $today)
-                ->whereIn('status', AppointmentStatus::blockingValues())
-                ->orderBy('appointment_date')
-                ->orderBy('start_time');
+            $query->upcoming($today);
         } elseif ($scope === 'past') {
             $query->where(function ($sub) use ($today): void {
                 $sub->where('appointment_date', '<', $today)

@@ -22,7 +22,9 @@ const fieldErrors = ref<Record<string, string[]>>({})
 
 const form = reactive({
   name: '',
+  name_km: '',
   description: '',
+  description_km: '',
   price: 10,
   duration_minutes: 30,
   is_active: true,
@@ -48,7 +50,9 @@ async function loadServices() {
 function openCreateForm() {
   editingId.value = null
   form.name = ''
+  form.name_km = ''
   form.description = ''
+  form.description_km = ''
   form.price = 10
   form.duration_minutes = 30
   form.is_active = true
@@ -59,7 +63,9 @@ function openCreateForm() {
 function openEditForm(service: Service) {
   editingId.value = service.id
   form.name = service.name
+  form.name_km = service.name_km || ''
   form.description = service.description || ''
+  form.description_km = service.description_km || ''
   form.price = service.price
   form.duration_minutes = service.duration_minutes
   form.is_active = service.is_active
@@ -75,7 +81,9 @@ async function handleSave() {
 
   const payload = {
     name: form.name.trim(),
+    name_km: form.name_km.trim() || null,
     description: form.description.trim() || null,
+    description_km: form.description_km.trim() || null,
     price: Number(form.price),
     duration_minutes: Number(form.duration_minutes),
     is_active: form.is_active,
@@ -174,17 +182,32 @@ onMounted(loadServices)
         {{ editingId ? 'Edit Service' : 'New Salon Service' }}
       </h2>
 
+      <p class="text-sm text-slate-600">Leave a Khmer field blank to display the English text instead.</p>
       <div class="grid gap-4 sm:grid-cols-2">
-        <div class="sm:col-span-2">
-          <label for="svc_name" class="block text-sm font-medium text-slate-700">Service Name</label>
+        <div>
+          <label for="svc_name" class="block text-sm font-medium text-slate-700">Service Name (English)</label>
           <input
             id="svc_name"
             v-model="form.name"
             type="text"
+            maxlength="255"
             required
             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
           >
           <p v-if="fieldErrors.name?.[0]" class="mt-1 text-xs text-red-600">{{ fieldErrors.name[0] }}</p>
+        </div>
+
+        <div>
+          <label for="svc_name_km" class="block text-sm font-medium text-slate-700">ឈ្មោះសេវាកម្ម (Khmer)</label>
+          <input
+            id="svc_name_km"
+            v-model="form.name_km"
+            type="text"
+            lang="km"
+            maxlength="255"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
+          >
+          <p v-if="fieldErrors.name_km?.[0]" class="mt-1 text-xs text-red-600">{{ fieldErrors.name_km[0] }}</p>
         </div>
 
         <div>
@@ -220,14 +243,29 @@ onMounted(loadServices)
           </p>
         </div>
 
-        <div class="sm:col-span-2">
-          <label for="svc_desc" class="block text-sm font-medium text-slate-700">Description</label>
+        <div>
+          <label for="svc_desc" class="block text-sm font-medium text-slate-700">Description (English)</label>
           <textarea
             id="svc_desc"
             v-model="form.description"
-            rows="2"
+            maxlength="2000"
+            rows="3"
             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
           />
+          <p v-if="fieldErrors.description?.[0]" class="mt-1 text-xs text-red-600">{{ fieldErrors.description[0] }}</p>
+        </div>
+
+        <div>
+          <label for="svc_desc_km" class="block text-sm font-medium text-slate-700">ការពិពណ៌នា (Khmer)</label>
+          <textarea
+            id="svc_desc_km"
+            v-model="form.description_km"
+            lang="km"
+            maxlength="2000"
+            rows="3"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none"
+          />
+          <p v-if="fieldErrors.description_km?.[0]" class="mt-1 text-xs text-red-600">{{ fieldErrors.description_km[0] }}</p>
         </div>
       </div>
 
@@ -279,7 +317,9 @@ onMounted(loadServices)
           <tr v-for="svc in services" :key="svc.id">
             <td class="px-4 py-3">
               <div class="font-medium text-slate-900">{{ svc.name }}</div>
+              <div v-if="svc.name_km" lang="km" class="text-sm font-medium text-slate-800">{{ svc.name_km }}</div>
               <div v-if="svc.description" class="text-xs text-slate-500">{{ svc.description }}</div>
+              <div v-if="svc.description_km" lang="km" class="text-xs leading-relaxed text-slate-500">{{ svc.description_km }}</div>
             </td>
             <td class="px-4 py-3 font-medium text-slate-800">
               {{ formatUsd(svc.price_formatted) }}

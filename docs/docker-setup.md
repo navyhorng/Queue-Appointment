@@ -8,6 +8,7 @@ QueueKH includes a local development `docker-compose.yml` stack configured for `
 |---|---|---|---|
 | `mysql` | `queuekh-mysql` | `127.0.0.1:3307` | MySQL 8.4 database (`queuekh`) with persistent `mysql_data` volume |
 | `backend` | `queuekh-backend` | `http://localhost:8000` | Laravel 13 REST API (`php:8.4-cli-alpine`) |
+| `telegram-worker` | Compose-managed | No exposed port | Processes the Laravel `telegram` queue for linked customers |
 | `frontend` | `queuekh-frontend` | `http://localhost:3000` | Nuxt 3 web app (`node:22-alpine`) |
 | `phpmyadmin` | `queuekh-phpmyadmin` | `http://localhost:8080` | Web UI for inspecting MySQL tables |
 
@@ -32,6 +33,8 @@ QueueKH includes a local development `docker-compose.yml` stack configured for `
    ```
 
 ## Common Commands
+
+The [Telegram notification worker](telegram-mini-app-booking-plan.md#automatic-telegram-notifications) shares Laravel's database and configuration. When using a real bot token for development, set `TELEGRAM_NOTIFICATIONS_ENABLED=false` in `backend/.env` to prevent outgoing appointment alerts. Run `docker compose restart telegram-worker` after PHP or environment changes. Inspect its status with `docker compose ps telegram-worker`.
 
 The frontend container keeps its generated `/app/.nuxt` files in a temporary filesystem. This lets you run `npm run build` on the host without replacing the development server's `#app-manifest`. Source edits still sync through the frontend bind mount.
 

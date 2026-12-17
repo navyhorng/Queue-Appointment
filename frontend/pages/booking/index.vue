@@ -11,7 +11,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const telegram = auth.inTelegram ? useTelegram().app() : undefined
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 const { fetchServices } = useServices()
 const { draft, selectService, setDate, selectSlot, setStep, fetchAvailability, submitBooking } = useBooking()
 
@@ -289,7 +289,7 @@ onMounted(async () => {
             class="flex items-center justify-between gap-3 rounded-xl border border-salon-border bg-salon-bg px-4 py-3 text-sm lg:hidden"
           >
             <div class="min-w-0">
-              <p class="truncate font-bold text-salon-primary">{{ selectedService.name }}</p>
+              <p class="truncate font-bold text-salon-primary">{{ serviceName(selectedService) }}</p>
               <p class="text-xs text-salon-muted">
                 {{ formatUsd(selectedService.price_formatted) }} •
                 {{ t('common.minutes', { count: selectedService.duration_minutes }) }}
@@ -494,7 +494,7 @@ onMounted(async () => {
                 </button>
               </div>
               <dd class="mt-0.5 font-semibold text-salon-primary">
-                {{ selectedService ? selectedService.name : t('booking.notSelected') }}
+                {{ selectedService ? serviceName(selectedService) : t('booking.notSelected') }}
               </dd>
               <p v-if="selectedService" class="text-xs text-salon-muted">
                 {{ t('common.minutes', { count: selectedService.duration_minutes }) }}
@@ -550,7 +550,7 @@ onMounted(async () => {
         </button>
 
         <div v-if="selectedService" class="hidden min-w-0 flex-1 sm:block">
-          <p class="truncate text-xs font-bold text-salon-primary">{{ selectedService.name }}</p>
+          <p class="truncate text-xs font-bold text-salon-primary">{{ serviceName(selectedService) }}</p>
           <p class="text-[11px] text-salon-muted">
             {{ formatUsd(selectedService.price_formatted) }}
             <template v-if="draft.startTime"> • {{ draft.startTime }}</template>

@@ -6,7 +6,7 @@ defineProps<{
   entry: CustomerQueueEntry
 }>()
 
-const { t, locale } = useLocale()
+const { t, locale, serviceName } = useLocale()
 </script>
 
 <template>
@@ -69,7 +69,7 @@ const { t, locale } = useLocale()
       <dl class="grid gap-3 text-sm sm:grid-cols-2">
         <div class="rounded-xl border border-salon-border/60 bg-salon-bg px-4 py-3">
           <dt class="text-xs text-salon-muted">{{ t('queue.serviceLabel') }}</dt>
-          <dd class="mt-0.5 font-bold text-salon-primary">{{ entry.appointment.service_name }}</dd>
+          <dd class="mt-0.5 font-bold text-salon-primary">{{ serviceName(entry.appointment) }}</dd>
         </div>
 
         <div class="rounded-xl border border-salon-border/60 bg-salon-bg px-4 py-3">
