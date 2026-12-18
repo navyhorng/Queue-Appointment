@@ -58,7 +58,10 @@ class AppointmentService
                 'notes' => $notes,
             ]);
 
-            return $appointment->load(['customer', 'service', 'handler']);
+            $appointment->load(['customer', 'service', 'handler']);
+            AppointmentStatusChanged::dispatchAfterCommit($appointment, byCustomer: true);
+
+            return $appointment;
         });
     }
 
@@ -155,7 +158,7 @@ class AppointmentService
             ]);
 
             $locked->load(['customer', 'service', 'handler']);
-            AppointmentStatusChanged::dispatchAfterCommit($locked);
+            AppointmentStatusChanged::dispatchAfterCommit($locked, byCustomer: true);
 
             return $locked;
         });

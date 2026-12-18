@@ -26,6 +26,12 @@ class TelegramBotService
         $id = $sender['id'] ?? null;
         $chat = $message['chat'] ?? [];
 
+        if ($callback === null && in_array($chat['type'] ?? null, ['group', 'supergroup'], true)) {
+            TelegramStaffGroup::capture($message);
+
+            return true;
+        }
+
         // For callbacks the original message was sent by the bot, not the person tapping it.
         if (($chat['type'] ?? null) !== 'private' || $id === null || $id !== ($chat['id'] ?? null)
             || ($sender['is_bot'] ?? true) !== false) {

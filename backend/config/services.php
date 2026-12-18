@@ -19,6 +19,8 @@ return [
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
         'mini_app_url' => env('TELEGRAM_MINI_APP_URL'),
         'notifications_enabled' => env('TELEGRAM_NOTIFICATIONS_ENABLED', true),
+        'staff_group_chat_id' => env('TELEGRAM_STAFF_GROUP_CHAT_ID'),
+        'staff_notifications_enabled' => env('TELEGRAM_STAFF_NOTIFICATIONS_ENABLED', false),
     ],
 
     'postmark' => [

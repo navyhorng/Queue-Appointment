@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Enums\AppointmentStatus;
 use App\Models\Appointment;
+use App\Services\TelegramStaffGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -15,9 +16,10 @@ final readonly class AppointmentStatusChanged
         public int $customerId,
         public ?int $telegramUserId,
         public AppointmentStatus $status,
+        public ?int $staffGroupChatId = null,
     ) {}
 
-    public static function dispatchAfterCommit(Appointment $appointment): void
+    public static function dispatchAfterCommit(Appointment $appointment, bool $byCustomer = false): void
     {
         $customer = $appointment->customer;
         $event = new self(
@@ -25,6 +27,7 @@ final readonly class AppointmentStatusChanged
             $appointment->customer_id,
             $customer->is_active && $customer->isCustomer() ? $customer->telegram_user_id : null,
             $appointment->status,
+            $byCustomer ? TelegramStaffGroup::enabledId() : null,
         );
 
         DB::afterCommit(static function () use ($event): void {

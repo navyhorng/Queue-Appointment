@@ -6,7 +6,7 @@
 
 **Implementation** — The Mini App and browser share the Nuxt customer interface, Laravel API and booking records. Staff, owner and Filament operations remain in the browser. Linked customers can receive [automatic Telegram notifications](#automatic-telegram-notifications).
 
-**Guide** — [Configuration](#configuration-and-rollout) · [Private bot setup](#private-bot-setup) · [Data and API changes](#data-and-api-changes) · [Task plan](#implementation-tasks) · [Acceptance checks](#acceptance-checklist)
+**Guide** — [Configuration](#configuration-and-rollout) · [Private bot setup](#private-bot-setup) · [Staff group alerts](#staff-group-alerts) · [Data and API changes](#data-and-api-changes) · [Task plan](#implementation-tasks) · [Acceptance checks](#acceptance-checklist)
 
 ## Configuration and rollout
 
@@ -91,11 +91,36 @@ Only an active customer linked at the time of the change can receive the message
 1. Use the same `TELEGRAM_BOT_TOKEN`, `APP_KEY`, shared cache and database in Laravel and its worker. Set `QUEUE_CONNECTION=database`. Notifications default to enabled when the token is present. The chat webhook is separate from outgoing delivery.
 2. For Docker, start the stack normally or add the worker to an existing stack with `docker compose up -d --no-deps telegram-worker`. Outside Docker, supervise `php artisan queue:work --queue=telegram --sleep=1 --timeout=15` from `backend/`. Restart workers after deploying code or changing cached settings.
 3. Check queue depth with `php artisan queue:monitor database:telegram` and inspect failures with `php artisan queue:failed`. The worker tries a job up to three times, using 5- and 20-second delays for temporary errors and Telegram's [retry delay](https://core.telegram.org/bots/api#responseparameters) for rate limits. Blocked or unknown chats are skipped. Queue insertion failures are logged and leave the committed appointment intact.
-4. To disable outgoing notifications only, set `TELEGRAM_NOTIFICATIONS_ENABLED=false`, refresh cached configuration and restart the worker. Jobs processed while disabled are discarded. Commands and sign-in remain available.
+4. To disable private customer notifications, set `TELEGRAM_NOTIFICATIONS_ENABLED=false`, refresh cached configuration and restart the worker. Jobs processed while disabled are discarded. Commands, sign-in and the separate staff setting remain available.
 
 The worker rechecks ownership, Telegram identity, role and status before sending. It drops superseded statuses, past appointment dates and turn alerts older than five minutes. A shared cache lock and a one-day delivery marker suppress duplicate jobs. A network failure after Telegram accepts a message can still cause a repeat. Do not repeat staff actions to resend an alert.
 
 **Live acceptance.** Use a staging bot and consenting test accounts. Close the Mini App, confirm a booking, check in and call the customer. Verify delivery in the selected language and check that a second customer receives nothing. Use separate appointments for rejection and cancellation. Test blocked bot behavior and worker restart before enabling the salon deployment.
+
+## Staff group alerts
+
+The [staff listener](../backend/app/Listeners/SendTelegramStaffNotification.php) uses the existing bot and `telegram` worker. It serves one private staff group and starts disabled. The owner controls membership in Telegram. Remove departing staff from the group when disabling their QueueKH accounts. A private group check cannot establish each member's QueueKH role.
+
+| Customer action | Group alert |
+| --- | --- |
+| A browser or Mini App booking is saved as pending | New appointment request |
+| A customer cancels their own pending or confirmed appointment | Appointment cancelled by customer |
+
+Alerts include the booking reference, booked service, Phnom Penh time, duration and agreed price. They omit names, contact details, notes and cancellation reasons. **View appointments** opens the protected Nuxt `/staff/appointments` page on the frontend configured by `TELEGRAM_MINI_APP_URL`. Staff and owners confirm or reject requests there. Staff actions never trigger these group alerts.
+
+### Configure and test the destination
+
+1. Add the existing salon bot to a private group where it can send messages. Keep [Telegram privacy mode](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get) enabled. Use a standalone group without public usernames or a linked channel.
+2. If the numeric chat ID is unknown, run `docker compose exec backend php artisan telegram:staff-group discover`. Paste the generated command into that group. Within ten minutes run `docker compose exec backend php artisan telegram:staff-group show`. Check the title and ID. The authenticated webhook records only the first matching candidate for this temporary code. Discovery requires the backend and command to share the cache. It sends no reply and cannot change the configured destination.
+3. In `backend/.env` set `TELEGRAM_STAFF_GROUP_CHAT_ID` to the verified negative number and leave `TELEGRAM_STAFF_NOTIFICATIONS_ENABLED=false`. Refresh any cached Laravel configuration. Keep real group IDs and bot credentials out of version control.
+4. Run `docker compose exec backend php artisan telegram:staff-group check` to verify the configured destination and see whether alerts are enabled. This reads [Telegram chat information](https://core.telegram.org/bots/api#getchat) without posting.
+5. With the owner's permission, run `docker compose exec backend php artisan telegram:staff-group test` once. This sends a protected test message without customer data even when automatic staff alerts are off. It leaves the configuration unchanged.
+
+### Enable or pause automatic alerts
+
+After verifying the test in the intended group, set `TELEGRAM_STAFF_NOTIFICATIONS_ENABLED=true` only when the owner wants live alerts. Use `false` to pause them. Refresh cached Laravel configuration if applicable, run `docker compose restart telegram-worker` and repeat the read-only `check`. If Telegram changes the group ID, verify the replacement and update the setting manually.
+
+Laravel queues encrypted jobs after commit. The worker checks the configured destination, current appointment status and group privacy again before sending. It skips stale bookings and jobs for a previous destination. Duplicate jobs share a one-day delivery marker. A lost response after Telegram accepts a message can still cause a repeat. Check failed jobs if the bot loses access or the group becomes public. A delivery failure leaves the booking intact.
 
 ## Mini App sessions
 
@@ -196,6 +221,11 @@ Estimates assume one engineer, an available test bot and HTTPS staging. Complete
 - [ ] Rehearse disabling the Telegram entry and endpoints, revoking Mini App tokens and keeping browser service available. Preserve the nullable schema and customer records while Telegram-only accounts exist. Document how affected customers regain access before any schema rollback.
 
 ## Verification and remaining work
+
+### Staff group checks on 18 December 2026
+
+- The Docker suite passed 145 tests with 1,041 assertions. The [group setup tests](../backend/tests/Feature/TelegramStaffGroupTest.php) and [staff alert tests](../backend/tests/Feature/TelegramStaffNotificationTest.php) use simulated Telegram responses. They cover private group selection, message privacy, customer actions, transaction rollback, duplicate jobs, changed destinations and retries.
+- Telegram accepted one customer-free test message for the verified private group. The public staff link redirected a signed-out request to login. Automatic group delivery remained off. Actual booking and cancellation alerts were tested only with simulated Telegram responses.
 
 ### Automatic notification checks on 17 December 2026
 
